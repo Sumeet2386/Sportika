@@ -1,19 +1,9 @@
 import { Router, Response } from 'express';
 import db from '../config/database';
 import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth';
+import { insertOrder } from '../services/orderRecords';
 
 const router = Router();
-
-const genId = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-  const r = Math.random() * 16 | 0;
-  return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
-});
-
-const generateOrderNumber = () => {
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-  return `SPT-${date}-${rand}`;
-};
 
 // POST /api/orders — create order
 router.post('/', authenticate, (req: AuthRequest, res: Response) => {
@@ -21,43 +11,33 @@ router.post('/', authenticate, (req: AuthRequest, res: Response) => {
     const { items, address, paymentMethod, couponCode, notes, subtotal, discount, shipping, tax, total, couponDiscount } = req.body;
     if (!items?.length) return res.status(400).json({ success: false, message: 'Order items are required' });
 
-    const orderId = genId();
-    const orderNumber = generateOrderNumber();
-    const expectedDelivery = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const now = new Date().toISOString();
-
-    const initialTracking = JSON.stringify([{
+    const order = insertOrder({
+      userId: req.user!.id,
+      items,
+      address,
+      payment: { method: paymentMethod },
       status: 'pending',
-      label: 'Order Placed',
-      description: 'Your order has been received and is being processed.',
-      timestamp: now,
-      completed: true,
-    }]);
+      subtotal: subtotal || 0,
+      discount: discount || 0,
+      shipping: shipping || 0,
+      tax: tax || 0,
+      total: total || 0,
+      couponCode: couponCode || null,
+      couponDiscount: couponDiscount || 0,
+      notes: notes || null,
+      tracking: [{
+        status: 'pending',
+        label: 'Order Placed',
+        description: 'Your order has been received and is being processed.',
+        timestamp: new Date().toISOString(),
+        completed: true,
+      }],
+    });
 
-    db.prepare(
-      `INSERT INTO orders (id, order_number, user_id, items, address, payment, status, subtotal, discount, shipping, tax, total, coupon_code, coupon_discount, notes, tracking, expected_delivery, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      orderId, orderNumber, req.user!.id,
-      JSON.stringify(items),
-      JSON.stringify(address),
-      JSON.stringify({ method: paymentMethod }),
-      subtotal || 0, discount || 0, shipping || 0, tax || 0, total || 0,
-      couponCode || null, couponDiscount || 0,
-      notes || null, initialTracking, expectedDelivery, now, now
-    );
-
-    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
     return res.status(201).json({
       success: true,
-      message: `Order ${orderNumber} placed successfully! 🎉`,
-      data: {
-        ...order,
-        items: JSON.parse(order.items),
-        address: JSON.parse(order.address),
-        payment: JSON.parse(order.payment),
-        tracking: JSON.parse(order.tracking || '[]'),
-      },
+      message: `Order ${order.order_number} placed successfully! 🎉`,
+      data: order,
     });
   } catch (err: any) {
     console.error('Create order error:', err);

@@ -81,17 +81,37 @@ npm run dev           # Start API server at http://localhost:5000
 
 ## 💳 Payment Integration
 
+### How it works (Razorpay Standard Checkout)
+1. **Checkout → `POST /api/payment/create-order`.** The backend validates the cart and prices it itself (shipping, 5% GST, coupon), creates a Razorpay order for that amount in paise, and stores a `payments` row. The browser's own totals are never used as the charge amount. If they differ from the server's (for example, a stale coupon discount), the API returns `409` and nothing is charged.
+2. **Razorpay Checkout** (`checkout.js`, loaded from Razorpay's CDN) collects the UPI, card, netbanking or wallet payment. Sportika never handles card or UPI details.
+3. **`POST /api/payment/verify`** checks the `razorpay_signature` (HMAC-SHA256 with the key secret, compared in constant time). Only then is the order saved as **confirmed + paid**. Repeating the call never creates a duplicate order.
+4. **`POST /api/payment/status`** asks Razorpay directly whether an order was paid. The checkout uses it when step 3 never finished: the tab was closed (it's checked again on the next visit), or verification failed. While a payment is unconfirmed, the checkout shows "Check payment status" instead of a second Pay button.
+5. **`POST /api/payment/webhook`** (recommended in production) confirms payments server-to-server. It uses the same idempotent code path.
+
+If the keys aren't set, or the backend can't be reached, the checkout disables online payment and offers Cash on Delivery only (`GET /api/payment/config`).
+
 ### Razorpay Setup
 1. Create account at https://razorpay.com
-2. Get Test API keys from Dashboard > Settings > API Keys
+2. Get Test API keys from Dashboard > Account & Settings > API Keys
 3. Add to `backend/.env`:
    ```
    RAZORPAY_KEY_ID=rzp_test_your_key
    RAZORPAY_KEY_SECRET=your_secret
+   RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
    ```
-4. For production, use Live keys and configure webhook:
+4. Point the frontend at the API: the default is `http://localhost:3001/api`. Either run the backend with `PORT=3001`, or set `VITE_API_URL` in the frontend environment (for example, the Vercel project's env vars).
+5. Configure a webhook (Dashboard > Webhooks), then switch to Live keys for production:
    - URL: `https://yourdomain.com/api/payment/webhook`
-   - Events: `payment.captured`, `payment.failed`
+   - Secret: the same value as `RAZORPAY_WEBHOOK_SECRET`
+   - Events: `payment.captured`, `payment.failed`, `order.paid`
+
+### Tests
+```bash
+cd backend
+npm test   # payment flow: pricing, create-order, signature verification, webhook (Razorpay API stubbed)
+```
+
+> **Known limitation:** the product catalog still lives only in the frontend store, so unit prices come from the submitted cart lines. The backend computes every total from those lines, but it can't yet check unit prices against a catalog. Once products live in the database, look prices up in `normalizeItems` (`backend/src/services/checkout.ts`).
 
 ### Test Cards (Razorpay)
 - Card: `4111 1111 1111 1111` | Expiry: any future | CVV: any
@@ -144,6 +164,7 @@ npm start
 | `JWT_REFRESH_SECRET` | Secret for refresh tokens |
 | `RAZORPAY_KEY_ID` | Razorpay Key ID |
 | `RAZORPAY_KEY_SECRET` | Razorpay Key Secret |
+| `RAZORPAY_WEBHOOK_SECRET` | Secret configured on the Razorpay webhook |
 | `FRONTEND_URL` | Your frontend URL for CORS |
 
 ---

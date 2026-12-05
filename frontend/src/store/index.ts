@@ -183,6 +183,12 @@ interface OrderStore {
     tax: number;
     total: number;
     couponCode?: string;
+    userId?: string;
+    /** Server-issued order number (online payments) so local, backend and Razorpay records match. */
+    orderNumber?: string;
+    /** Present only after the backend has verified the Razorpay signature. */
+    razorpayOrderId?: string;
+    razorpayPaymentId?: string;
   }) => Order;
   updateOrderStatus: (orderId: string, status: OrderStatus, description?: string) => void;
   cancelOrder: (orderId: string, reason?: string) => void;
@@ -196,20 +202,24 @@ export const useOrderStore = create<OrderStore>()(
         const now = new Date();
         const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
         const randomNum = Math.floor(1000 + Math.random() * 9000);
-        const orderNumber = `SPT-${dateStr}-${randomNum}`;
+        const orderNumber = data.orderNumber || `SPT-${dateStr}-${randomNum}`;
         const id = `ord_${Date.now()}`;
+        // An order is only "paid" when it carries a server-verified Razorpay payment.
+        const isPaid = Boolean(data.razorpayPaymentId);
 
         const newOrder: Order = {
           id,
           orderNumber,
-          userId: 'usr_1',
+          userId: data.userId || 'usr_1',
           items: data.items,
           address: data.address,
           payment: {
             method: data.paymentMethod,
-            status: data.paymentMethod === 'cod' ? 'pending' : 'paid',
+            status: isPaid ? 'paid' : 'pending',
             amount: data.total,
-            paidAt: data.paymentMethod === 'cod' ? undefined : now.toISOString(),
+            paidAt: isPaid ? now.toISOString() : undefined,
+            razorpayOrderId: data.razorpayOrderId,
+            razorpayPaymentId: data.razorpayPaymentId,
           },
           status: 'confirmed',
           subtotal: data.subtotal,
@@ -226,7 +236,9 @@ export const useOrderStore = create<OrderStore>()(
             },
             {
               status: 'Confirmed',
-              description: 'Payment verified. Preparing your order for packaging',
+              description: isPaid
+                ? `Payment verified (Razorpay ${data.razorpayPaymentId}). Preparing your order for packaging`
+                : 'Order confirmed. Pay on delivery. Preparing your order for packaging',
               location: 'Sportika Central Hub, Pune',
               timestamp: new Date(now.getTime() + 1000 * 60 * 2).toISOString(),
             },

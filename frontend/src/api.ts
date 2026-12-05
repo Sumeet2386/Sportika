@@ -99,10 +99,19 @@ const saveStoredUsers = (users: StoredUser[]) => {
   }
 };
 
+/** Error thrown by apiFetch for non-2xx responses; carries the HTTP status and parsed body. */
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public body: any) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 // ── Generic fetch wrapper with timeout ──
 async function apiFetch<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs = 2500
 ): Promise<{ success: boolean; data?: T; message?: string; otp?: string; code?: string }> {
   // If running on a remote HTTPS deployment (e.g. Vercel) and BASE_URL points to localhost,
   // skip trying to fetch http://localhost to avoid Mixed Content errors and timeouts.
@@ -122,7 +131,7 @@ async function apiFetch<T>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(`${BASE_URL}${endpoint}`, {
@@ -134,7 +143,7 @@ async function apiFetch<T>(
 
     const json = await res.json();
     if (!res.ok) {
-      throw new Error(json.message || 'Server returned an error');
+      throw new ApiError(json.message || 'Server returned an error', res.status, json);
     }
     return json;
   } catch (err: any) {
@@ -581,6 +590,97 @@ export const cartAPI = {
       method: 'POST',
       body: JSON.stringify({ items }),
     });
+  },
+};
+
+// ── Payment API (Razorpay) ──
+// Prices, the Razorpay order, and signature verification all live on the backend;
+// the browser only ever sees the public key id.
+export interface PaymentConfig {
+  enabled: boolean;
+  keyId: string | null;
+  currency: string;
+}
+
+export interface PriceBreakdown {
+  subtotal: number;
+  shipping: number;
+  tax: number;
+  discount: number;
+  total: number;
+  couponCode: string | null;
+}
+
+export interface CreatePaymentOrderRequest {
+  items: Array<{
+    productId: string;
+    name: string;
+    image?: string;
+    size: string;
+    color: string;
+    quantity: number;
+    price: number;
+    originalPrice?: number;
+  }>;
+  address: object;
+  couponCode?: string | null;
+  method: 'upi' | 'razorpay';
+  customer?: { name?: string; email?: string; phone?: string };
+  expectedTotal: number;
+}
+
+export interface CreatePaymentOrderResponse {
+  keyId: string;
+  razorpayOrderId: string;
+  amount: number; // paise
+  currency: string;
+  orderNumber: string;
+  breakdown: PriceBreakdown;
+}
+
+export interface VerifyPaymentResponse {
+  orderNumber: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  order: unknown;
+}
+
+export const paymentAPI = {
+  getConfig: async (): Promise<PaymentConfig> => {
+    try {
+      const res = await apiFetch<PaymentConfig>('/payment/config');
+      return res.data ?? { enabled: false, keyId: null, currency: 'INR' };
+    } catch {
+      return { enabled: false, keyId: null, currency: 'INR' };
+    }
+  },
+
+  createOrder: async (payload: CreatePaymentOrderRequest) => {
+    const res = await apiFetch<CreatePaymentOrderResponse>(
+      '/payment/create-order',
+      { method: 'POST', body: JSON.stringify(payload) },
+      20000
+    );
+    return res.data!;
+  },
+
+  /** Asks the backend to reconcile with Razorpay (used when verify never completed). */
+  status: async (razorpayOrderId: string) => {
+    const res = await apiFetch<{ paid: boolean; status: string; orderNumber: string; razorpayOrderId: string; razorpayPaymentId: string | null }>(
+      '/payment/status',
+      { method: 'POST', body: JSON.stringify({ razorpay_order_id: razorpayOrderId }) },
+      20000
+    );
+    return res.data!;
+  },
+
+  verify: async (payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+    const res = await apiFetch<VerifyPaymentResponse>(
+      '/payment/verify',
+      { method: 'POST', body: JSON.stringify(payload) },
+      20000
+    );
+    return res.data!;
   },
 };
 

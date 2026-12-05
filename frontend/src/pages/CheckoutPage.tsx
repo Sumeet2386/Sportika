@@ -1,27 +1,78 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  MapPin, CreditCard, Truck, CheckCircle2, Plus, QrCode, Shield, ShieldCheck, Lock,
+  MapPin, CreditCard, Truck, CheckCircle2, Plus, Shield, ShieldCheck, Lock,
   ArrowRight, ArrowLeft, Check, Sparkles, X, Tag, AlertCircle
 } from 'lucide-react';
 import { useCartStore, useAuthStore, useOrderStore, useProductStore, useUIStore, useCouponStore } from '../store';
-import type { Address } from '../types';
+import { ApiError, paymentAPI } from '../api';
+import type { PriceBreakdown } from '../api';
+import { loadRazorpayCheckout } from '../lib/razorpayCheckout';
+import type { RazorpaySuccessResponse } from '../lib/razorpayCheckout';
+import type { Address, Order } from '../types';
 
 type Step = 1 | 2 | 3;
+type PaymentMethod = 'upi' | 'razorpay' | 'cod';
+
+const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  upi: 'UPI via Razorpay',
+  razorpay: 'Card / NetBanking / Wallet via Razorpay',
+  cod: 'Cash on Delivery',
+};
+
+// An online payment that has been started but not yet confirmed by the backend. Kept in
+// localStorage so a closed tab or failed verification can be reconciled instead of paid twice.
+const PENDING_PAYMENT_KEY = 'sportika-pending-payment';
+const PENDING_PAYMENT_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface PendingPayment {
+  razorpayOrderId: string;
+  orderNumber: string;
+  breakdown: PriceBreakdown;
+  method: 'upi' | 'razorpay';
+  address: Address;
+  createdAt: number;
+}
+
+const readPendingPayment = (): PendingPayment | null => {
+  try {
+    const pending = JSON.parse(localStorage.getItem(PENDING_PAYMENT_KEY) || 'null') as PendingPayment | null;
+    if (pending?.razorpayOrderId && Date.now() - pending.createdAt < PENDING_PAYMENT_TTL_MS) return pending;
+    localStorage.removeItem(PENDING_PAYMENT_KEY);
+  } catch {
+    // storage unavailable
+  }
+  return null;
+};
+
+const savePendingPayment = (pending: PendingPayment) => {
+  try {
+    localStorage.setItem(PENDING_PAYMENT_KEY, JSON.stringify(pending));
+  } catch {
+    // storage unavailable: verification still works, only reload recovery is lost
+  }
+};
+
+const clearPendingPayment = () => {
+  try {
+    localStorage.removeItem(PENDING_PAYMENT_KEY);
+  } catch {
+    // storage unavailable
+  }
+};
 
 export default function CheckoutPage() {
   const [step, setStep] = useState<Step>(1);
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'razorpay' | 'cod'>('upi');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
 
-  // Payment Form States
-  const [upiId, setUpiId] = useState('sumeet@okaxis');
-  const [cardForm, setCardForm] = useState({
-    number: '4532 •••• •••• 8821',
-    name: 'Sumeet Gite',
-    expiry: '10/28',
-    cvv: '890',
-  });
+  // Online payments (Razorpay) are offered only when the backend reports them as configured.
+  const [onlineStatus, setOnlineStatus] = useState<'checking' | 'available' | 'unavailable'>('checking');
+  const [paymentIssue, setPaymentIssue] = useState<string | null>(null);
+  const [placedPaymentId, setPlacedPaymentId] = useState('');
+  // A payment Razorpay may have taken that we couldn't confirm yet; while set, no new payment can start.
+  const [unconfirmed, setUnconfirmed] = useState<PendingPayment | null>(null);
+  const paymentCompletedRef = useRef(false);
 
   // New Address Inline Modal
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
@@ -55,6 +106,39 @@ export default function CheckoutPage() {
   const [checkoutCouponInput, setCheckoutCouponInput] = useState('');
   const [checkoutCouponError, setCheckoutCouponError] = useState('');
   const [checkoutCouponSuccess, setCheckoutCouponSuccess] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    paymentAPI.getConfig().then((config) => {
+      if (cancelled) return;
+      if (config.enabled) {
+        setOnlineStatus('available');
+        loadRazorpayCheckout(); // warm up so the payment window opens instantly
+
+        // Finish an order whose payment went through but was never confirmed (tab closed, network drop).
+        const pending = readPendingPayment();
+        if (pending) {
+          paymentAPI.status(pending.razorpayOrderId).then((result) => {
+            if (cancelled || !result.paid || !result.razorpayPaymentId) return;
+            if (useCartStore.getState().items.length > 0) {
+              completeOnlineOrder(pending, result.orderNumber, result.razorpayPaymentId);
+            } else {
+              clearPendingPayment();
+              addNotification('success', `Your payment for order #${result.orderNumber} was confirmed.`);
+            }
+          }).catch(() => {
+            // Not reachable now; the next payment attempt checks again before charging.
+          });
+        }
+      } else {
+        setOnlineStatus('unavailable');
+        setPaymentMethod('cod');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const subtotal = getSubtotal();
   const shipping = subtotal >= 999 || subtotal === 0 ? 0 : 99;
@@ -106,18 +190,8 @@ export default function CheckoutPage() {
     setSelectedAddressIndex(addresses.length);
   };
 
-  const handlePlaceOrder = async () => {
-    if (!currentAddress) {
-      addNotification('error', 'Please add or select a delivery address first.');
-      setStep(1);
-      return;
-    }
-
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 1200));
-
-    // Prepare items for Order
-    const orderItems = items.map((i) => ({
+  const buildOrderItems = (): Order['items'] =>
+    items.map((i) => ({
       productId: i.productId,
       product: i.product,
       name: i.product.name,
@@ -129,31 +203,249 @@ export default function CheckoutPage() {
       originalPrice: i.product.originalPrice || i.price,
     }));
 
-    // Create Order in live Order Store
+  // Records the order locally (Orders page / admin dashboard), updates stock and empties the cart.
+  const finalizeOrder = (online?: { pending: PendingPayment; orderNumber: string; razorpayPaymentId: string }) => {
+    const amounts = online?.pending.breakdown;
     const placed = createOrder({
-      items: orderItems,
-      address: currentAddress,
-      paymentMethod,
-      subtotal,
-      discount: couponDiscount,
-      shipping,
-      tax,
-      total,
-      couponCode: couponCode || undefined,
+      items: buildOrderItems(),
+      address: online?.pending.address ?? currentAddress,
+      paymentMethod: online?.pending.method ?? paymentMethod,
+      subtotal: amounts?.subtotal ?? subtotal,
+      discount: amounts?.discount ?? couponDiscount,
+      shipping: amounts?.shipping ?? shipping,
+      tax: amounts?.tax ?? tax,
+      total: amounts?.total ?? total,
+      couponCode: (amounts ? amounts.couponCode : couponCode) || undefined,
+      userId: user?.id,
+      orderNumber: online?.orderNumber,
+      razorpayOrderId: online?.pending.razorpayOrderId,
+      razorpayPaymentId: online?.razorpayPaymentId,
     });
 
-    // Reduce stock in live Product Store
     items.forEach((i) => {
       decrementStock(i.productId, i.quantity);
     });
-
-    // Clear user cart
     clearCart();
 
     setPlacedOrderNumber(placed.orderNumber);
+    setPlacedPaymentId(online?.razorpayPaymentId || '');
     setOrderPlaced(true);
     setLoading(false);
-    addNotification('success', `Order #${placed.orderNumber} placed successfully! 🎉`);
+    addNotification(
+      'success',
+      online ? `Payment successful! Order #${placed.orderNumber} confirmed 🎉` : `Order #${placed.orderNumber} placed successfully! 🎉`
+    );
+  };
+
+  // The backend has confirmed the payment: settle the pending payment and show the confirmation.
+  const completeOnlineOrder = (pending: PendingPayment, orderNumber: string, razorpayPaymentId: string) => {
+    clearPendingPayment();
+    setUnconfirmed(null);
+    setPaymentIssue(null);
+    setPaymentMethod(pending.method);
+    try {
+      finalizeOrder({ pending, orderNumber, razorpayPaymentId });
+    } catch (err) {
+      // The payment is already confirmed server-side; a local storage error must not look like a payment failure.
+      console.error('Could not record the order locally:', err);
+      setPlacedOrderNumber(orderNumber);
+      setPlacedPaymentId(razorpayPaymentId);
+      setOrderPlaced(true);
+      setLoading(false);
+    }
+  };
+
+  // Asks the backend to reconcile with Razorpay. Resolves true if the payment was taken (order completed).
+  const resolvePendingPayment = async (pending: PendingPayment): Promise<boolean> => {
+    const result = await paymentAPI.status(pending.razorpayOrderId);
+    if (result.paid && result.razorpayPaymentId) {
+      completeOnlineOrder(pending, result.orderNumber, result.razorpayPaymentId);
+      return true;
+    }
+    return false;
+  };
+
+  // Called by Razorpay Checkout after a successful payment. The order is only confirmed
+  // once the backend has verified the payment signature.
+  const confirmPayment = async (response: RazorpaySuccessResponse, pending: PendingPayment) => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const result = await paymentAPI.verify({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+        });
+        completeOnlineOrder(pending, result.orderNumber, result.razorpayPaymentId);
+        return;
+      } catch (err) {
+        lastError = err;
+        // A bad signature or unknown order won't fix itself; network errors, 5xx and 429 might.
+        if (err instanceof ApiError && err.status < 500 && err.status !== 429) break;
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      }
+    }
+
+    // Money may have been taken: block new payments until this one is resolved.
+    setLoading(false);
+    setUnconfirmed(pending);
+    const reason = lastError instanceof ApiError ? `${lastError.message} ` : '';
+    setPaymentIssue(
+      `We couldn't confirm your payment yet (Payment ID: ${response.razorpay_payment_id}). ${reason}` +
+      "Please don't pay again: use \"Check payment status\" in a moment, or contact support with this Payment ID."
+    );
+    addNotification('error', 'Payment not confirmed yet. Please check the payment status before trying again.');
+  };
+
+  const handleCheckPaymentStatus = async () => {
+    if (!unconfirmed) return;
+    setLoading(true);
+    try {
+      if (!(await resolvePendingPayment(unconfirmed))) {
+        setLoading(false);
+        addNotification('info', 'No completed payment found yet. If money was debited, wait a minute and check again.');
+      }
+    } catch {
+      setLoading(false);
+      addNotification('error', 'Could not check the payment status. Please try again.');
+    }
+  };
+
+  const handleDiscardUnconfirmed = () => {
+    clearPendingPayment();
+    setUnconfirmed(null);
+    setPaymentIssue(null);
+  };
+
+  const startOnlinePayment = async () => {
+    if (onlineStatus === 'unavailable') {
+      addNotification('error', 'Online payments are unavailable right now. Please choose Cash on Delivery.');
+      return;
+    }
+
+    setLoading(true);
+    setPaymentIssue(null);
+    paymentCompletedRef.current = false;
+
+    // An earlier attempt may have been paid after its window closed (e.g. a UPI request approved in the app).
+    const previous = readPendingPayment();
+    if (previous) {
+      try {
+        if (await resolvePendingPayment(previous)) return;
+      } catch {
+        // Can't reach the server right now; creating a new order below will surface that error.
+      }
+      clearPendingPayment();
+    }
+
+    const orderItems = buildOrderItems();
+    const method: 'upi' | 'razorpay' = paymentMethod === 'upi' ? 'upi' : 'razorpay';
+
+    try {
+      const [scriptReady, rzpOrder] = await Promise.all([
+        loadRazorpayCheckout(),
+        paymentAPI.createOrder({
+          items: orderItems.map(({ productId, name, image, size, color, quantity, price, originalPrice }) => ({
+            productId, name, image, size, color, quantity, price, originalPrice,
+          })),
+          address: currentAddress,
+          couponCode,
+          method,
+          customer: { name: user?.name || currentAddress.name, email: user?.email, phone: currentAddress.phone || user?.phone },
+          expectedTotal: total,
+        }),
+      ]);
+
+      if (!scriptReady || !window.Razorpay) {
+        throw new Error('Could not load the Razorpay payment window. Check your connection (or ad-blocker) and try again.');
+      }
+
+      const pending: PendingPayment = {
+        razorpayOrderId: rzpOrder.razorpayOrderId,
+        orderNumber: rzpOrder.orderNumber,
+        breakdown: rzpOrder.breakdown,
+        method,
+        address: currentAddress,
+        createdAt: Date.now(),
+      };
+      savePendingPayment(pending);
+
+      const checkout = new window.Razorpay({
+        key: rzpOrder.keyId,
+        order_id: rzpOrder.razorpayOrderId,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency,
+        name: 'Sportika Global Sportswear',
+        description: `Order ${rzpOrder.orderNumber}`,
+        prefill: {
+          name: currentAddress.name || user?.name,
+          email: user?.email,
+          contact: currentAddress.phone || user?.phone,
+          ...(method === 'upi' ? { method: 'upi' as const } : {}),
+        },
+        notes: { order_number: rzpOrder.orderNumber },
+        theme: { color: '#1565C0' },
+        handler: (response) => {
+          paymentCompletedRef.current = true;
+          void confirmPayment(response, pending);
+        },
+        modal: {
+          confirm_close: true,
+          ondismiss: () => {
+            if (paymentCompletedRef.current) return;
+            setLoading(false);
+            addNotification('info', 'Payment cancelled. Your cart is saved — you can try again anytime.');
+          },
+        },
+      });
+      // With retries enabled, Razorpay keeps its window open so the customer can try another method.
+      checkout.on('payment.failed', (res) => {
+        addNotification('error', res.error?.description || 'Payment failed. Please try again.');
+      });
+      checkout.open();
+    } catch (err) {
+      setLoading(false);
+      if (err instanceof ApiError && err.body?.code === 'TOTAL_MISMATCH') {
+        // Usually a stale coupon discount after the cart changed: adopt the server's figure and let the customer re-confirm.
+        const serverBreakdown: PriceBreakdown | undefined = err.body.data?.breakdown;
+        if (serverBreakdown && couponCode) applyCoupon(couponCode, serverBreakdown.discount);
+        addNotification('info', err.message);
+        return;
+      }
+      if (err instanceof ApiError && err.status === 400 && couponCode && /coupon/i.test(err.message)) {
+        removeCoupon();
+        setCheckoutCouponSuccess('');
+        addNotification('error', `${err.message}. The coupon was removed — please review your total.`);
+        return;
+      }
+      if (err instanceof ApiError && err.body?.code === 'PAYMENTS_DISABLED') {
+        setOnlineStatus('unavailable');
+        setPaymentMethod('cod');
+      }
+      // fetch() rejects with TypeError when offline and AbortError on timeout; don't show those raw messages.
+      const networkFailure = !(err instanceof Error) || err instanceof TypeError || err.name === 'AbortError';
+      addNotification(
+        'error',
+        networkFailure ? 'Could not reach the payment server. Please check your connection and try again.' : (err as Error).message
+      );
+    }
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!currentAddress) {
+      addNotification('error', 'Please add or select a delivery address first.');
+      setStep(1);
+      return;
+    }
+
+    if (paymentMethod !== 'cod') {
+      await startOnlinePayment();
+      return;
+    }
+
+    setLoading(true);
+    await new Promise((r) => setTimeout(r, 1200));
+    finalizeOrder();
   };
 
   // If order was successfully placed
@@ -187,10 +479,16 @@ export default function CheckoutPage() {
               <span>Delivery To:</span>
               <strong style={{ color: '#0F172A' }}>{currentAddress?.name} ({currentAddress?.city})</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, gap: 12 }}>
               <span>Payment Mode:</span>
-              <strong style={{ textTransform: 'uppercase', color: '#0F172A' }}>{paymentMethod}</strong>
+              <strong style={{ color: '#0F172A', textAlign: 'right' }}>{PAYMENT_LABELS[paymentMethod]}</strong>
             </div>
+            {placedPaymentId && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, gap: 12 }}>
+                <span>Payment ID:</span>
+                <strong style={{ color: '#16A34A', fontFamily: 'monospace', wordBreak: 'break-all', textAlign: 'right' }}>{placedPaymentId}</strong>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Estimated Delivery:</span>
               <strong style={{ color: '#16A34A' }}>3-4 Business Days via BlueDart</strong>
@@ -390,135 +688,70 @@ export default function CheckoutPage() {
                   <CreditCard size={22} color="#1565C0" /> 2. Choose Payment Method
                 </h2>
                 <p style={{ color: '#64748B', fontSize: '0.85rem', marginBottom: 24 }}>
-                  All transactions are 100% encrypted with RBI & PCI-DSS 256-bit security.
+                  Online payments are processed by Razorpay (PCI-DSS Level 1). Sportika never sees or stores your card or UPI details.
                 </p>
 
+                {onlineStatus === 'unavailable' && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: '#FFFBEB', border: '1px solid #FCD34D', color: '#92400E', borderRadius: 14, padding: '12px 16px', marginBottom: 18, fontSize: '0.85rem' }}>
+                    <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+                    <span>Online payments are temporarily unavailable. You can still place your order with Cash on Delivery.</span>
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
-                  {/* Option: UPI */}
-                  <div
-                    className={`payment-option ${paymentMethod === 'upi' ? 'active' : ''}`}
-                    onClick={() => setPaymentMethod('upi')}
-                    style={{ cursor: 'pointer', padding: 18, borderRadius: 16 }}
-                  >
-                    <input type="radio" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} />
-                    <span style={{ fontSize: '1.6rem' }}>📱</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem', color: '#0F172A' }}>
-                        UPI Instant (GPay / PhonePe / Paytm / BHIM)
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
-                        Fastest payment with zero surcharge. Scan QR or enter VPA ID.
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sub-form: UPI */}
-                  {paymentMethod === 'upi' && (
-                    <div style={{ background: '#F8FAFC', borderRadius: 16, padding: 20, border: '1px solid #E2E8F8', marginLeft: 28 }}>
-                      <div style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
-                        {/* Simulated QR */}
-                        <div style={{
-                          width: 110, height: 110, background: 'white', borderRadius: 12, padding: 8,
-                          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                          border: '1.5px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                        }}>
-                          <QrCode size={70} color="#1565C0" />
-                          <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#1565C0', marginTop: 4 }}>SCAN & PAY</span>
-                        </div>
-                        <div style={{ flex: 1, minWidth: 200 }}>
-                          <label className="form-label" style={{ fontSize: '0.8rem' }}>Enter Your UPI ID / VPA</label>
-                          <input
-                            type="text"
-                            className="form-input"
-                            value={upiId}
-                            onChange={(e) => setUpiId(e.target.value)}
-                            placeholder="username@okhdfcbank"
-                            style={{ fontSize: '0.875rem' }}
-                            id="checkout-upi-id"
-                          />
-                          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                            {['@okaxis', '@okhdfcbank', '@paytm', '@ybl'].map((suf) => (
-                              <button
-                                key={suf}
-                                type="button"
-                                onClick={() => setUpiId((v) => (v.split('@')[0] || 'sumeet') + suf)}
-                                style={{
-                                  background: 'white', border: '1px solid #CBD5E1', borderRadius: 6,
-                                  padding: '3px 8px', fontSize: '0.725rem', fontWeight: 600, color: '#1565C0', cursor: 'pointer'
-                                }}
-                              >
-                                {suf}
-                              </button>
-                            ))}
+                  {([
+                    {
+                      id: 'upi' as const,
+                      icon: '📱',
+                      title: 'UPI (GPay / PhonePe / Paytm / BHIM)',
+                      subtitle: 'Pay instantly from any UPI app or by scanning a QR code',
+                    },
+                    {
+                      id: 'razorpay' as const,
+                      icon: '💳',
+                      title: 'Cards, NetBanking & Wallets',
+                      subtitle: 'Visa, Mastercard, RuPay, 50+ banks and popular wallets with 3-D Secure',
+                    },
+                  ]).map((option) => {
+                    const disabled = onlineStatus === 'unavailable';
+                    const selected = paymentMethod === option.id;
+                    return (
+                      <React.Fragment key={option.id}>
+                        <div
+                          className={`payment-option ${selected ? 'active' : ''}`}
+                          onClick={() => !disabled && setPaymentMethod(option.id)}
+                          aria-disabled={disabled}
+                          style={{ cursor: disabled ? 'not-allowed' : 'pointer', padding: 18, borderRadius: 16, opacity: disabled ? 0.55 : 1 }}
+                          id={`payment-option-${option.id}`}
+                        >
+                          <input type="radio" checked={selected} disabled={disabled} onChange={() => setPaymentMethod(option.id)} />
+                          <span style={{ fontSize: '1.6rem' }}>{option.icon}</span>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem', color: '#0F172A' }}>
+                              {option.title}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                              {option.subtitle}
+                            </div>
                           </div>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1565C0', background: '#EFF6FF', borderRadius: 6, padding: '3px 8px', whiteSpace: 'nowrap' }}>
+                            via Razorpay
+                          </span>
                         </div>
-                      </div>
-                    </div>
-                  )}
 
-                  {/* Option: Card */}
-                  <div
-                    className={`payment-option ${paymentMethod === 'razorpay' ? 'active' : ''}`}
-                    onClick={() => setPaymentMethod('razorpay')}
-                    style={{ cursor: 'pointer', padding: 18, borderRadius: 16 }}
-                  >
-                    <input type="radio" checked={paymentMethod === 'razorpay'} onChange={() => setPaymentMethod('razorpay')} />
-                    <span style={{ fontSize: '1.6rem' }}>💳</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem', color: '#0F172A' }}>
-                        Credit or Debit Card (Visa, Mastercard, RuPay)
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
-                        Secured with 3D Secure OTP authentication
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sub-form: Card */}
-                  {paymentMethod === 'razorpay' && (
-                    <div style={{ background: '#F8FAFC', borderRadius: 16, padding: 20, border: '1px solid #E2E8F8', marginLeft: 28 }}>
-                      <div className="form-group" style={{ marginBottom: 14 }}>
-                        <label className="form-label" style={{ fontSize: '0.8rem' }}>Card Number</label>
-                        <input
-                          type="text"
-                          className="form-input"
-                          value={cardForm.number}
-                          onChange={(e) => setCardForm((f) => ({ ...f, number: e.target.value }))}
-                          style={{ fontSize: '0.9rem', letterSpacing: 1 }}
-                        />
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12 }}>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '0.8rem' }}>Name on Card</label>
-                          <input
-                            type="text"
-                            className="form-input"
-                            value={cardForm.name}
-                            onChange={(e) => setCardForm((f) => ({ ...f, name: e.target.value }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '0.8rem' }}>Expiry (MM/YY)</label>
-                          <input
-                            type="text"
-                            className="form-input"
-                            value={cardForm.expiry}
-                            onChange={(e) => setCardForm((f) => ({ ...f, expiry: e.target.value }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '0.8rem' }}>CVV</label>
-                          <input
-                            type="password"
-                            className="form-input"
-                            maxLength={4}
-                            value={cardForm.cvv}
-                            onChange={(e) => setCardForm((f) => ({ ...f, cvv: e.target.value }))}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                        {selected && !disabled && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F8FAFC', borderRadius: 16, padding: '14px 18px', border: '1px solid #E2E8F8', marginLeft: 28, fontSize: '0.825rem', color: '#475569' }}>
+                            <ShieldCheck size={18} color="#16A34A" style={{ flexShrink: 0 }} />
+                            <span>
+                              {onlineStatus === 'checking'
+                                ? 'Checking online payment availability…'
+                                : "After you review your order, Razorpay's secure payment window will open to complete the payment."}
+                            </span>
+                          </div>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
 
                   {/* Option: COD */}
                   <div
@@ -614,17 +847,48 @@ export default function CheckoutPage() {
                       <CreditCard size={14} /> Payment Choice
                     </div>
                     <div style={{ fontSize: '0.825rem', color: '#475569', lineHeight: 1.5 }}>
-                      Mode: <strong style={{ textTransform: 'uppercase' }}>{paymentMethod}</strong><br />
-                      {paymentMethod === 'upi' ? `VPA: ${upiId}` : paymentMethod === 'cod' ? 'Pay upon delivery' : 'Prepaid via Card'}
+                      Mode: <strong>{PAYMENT_LABELS[paymentMethod]}</strong><br />
+                      {paymentMethod === 'cod' ? 'Pay upon delivery' : 'Prepaid securely online'}
                     </div>
                   </div>
                 </div>
+
+                {paymentIssue && (
+                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', borderRadius: 14, padding: '12px 16px', marginBottom: 18, fontSize: '0.85rem', lineHeight: 1.5 }}>
+                    <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      <div>{paymentIssue}</div>
+                      {unconfirmed && (
+                        <button
+                          type="button"
+                          onClick={handleDiscardUnconfirmed}
+                          disabled={loading}
+                          style={{ marginTop: 8, background: 'none', border: 'none', padding: 0, color: '#991B1B', textDecoration: 'underline', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+                          id="discard-unconfirmed-payment-btn"
+                        >
+                          I wasn't charged, start a new payment
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Place Order CTA */}
                 <div style={{ display: 'flex', gap: 12 }}>
                   <button className="btn btn-ghost" onClick={() => setStep(2)}>
                     <ArrowLeft size={16} /> Back
                   </button>
+                  {unconfirmed ? (
+                    <button
+                      className="btn btn-primary btn-lg"
+                      style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: '1.05rem', fontWeight: 800 }}
+                      onClick={handleCheckPaymentStatus}
+                      disabled={loading}
+                      id="check-payment-status-btn"
+                    >
+                      {loading ? '⏳ Checking payment...' : '🔄 Check payment status'}
+                    </button>
+                  ) : (
                   <button
                     className="btn btn-secondary btn-lg"
                     style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: '1.05rem', fontWeight: 800 }}
@@ -633,11 +897,14 @@ export default function CheckoutPage() {
                     id="place-order-submit-btn"
                   >
                     {loading ? (
-                      <span>⏳ Processing Order...</span>
+                      <span>{paymentMethod === 'cod' ? '⏳ Processing Order...' : '⏳ Waiting for payment...'}</span>
+                    ) : paymentMethod === 'cod' ? (
+                      <>⚡ Place Order · ₹{total.toLocaleString('en-IN')}</>
                     ) : (
-                      <>⚡ Confirm & Pay ₹{total.toLocaleString('en-IN')}</>
+                      <><Lock size={18} /> Pay ₹{total.toLocaleString('en-IN')} Securely</>
                     )}
                   </button>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, color: '#64748B', fontSize: '0.775rem' }}>

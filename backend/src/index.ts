@@ -37,6 +37,8 @@ const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 200,
   message: { success: false, message: 'Too many requests, please try again later.' },
+  // Razorpay webhooks are signature-checked and must not be throttled (Razorpay disables failing webhooks).
+  skip: (req) => req.originalUrl.startsWith('/api/payment/webhook'),
 });
 app.use('/api/', limiter);
 
@@ -48,7 +50,13 @@ const authLimiter = rateLimit({
 });
 
 // ── Body Parsing ──
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  // Razorpay webhook signatures are computed over the exact raw body, so keep a copy for that route.
+  verify: (req, _res, buf) => {
+    if (req.url?.startsWith('/api/payment/webhook')) (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+  },
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── Static Files (uploads) ──
@@ -91,11 +99,13 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   });
 });
 
-// ── Start Server ──
-app.listen(PORT, () => {
-  console.log(`\n🚀 Sportika API Server running on port ${PORT}`);
-  console.log(`📌 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔗 Health: http://localhost:${PORT}/api/health\n`);
-});
+// ── Start Server ── (tests import the app and listen on their own port)
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 Sportika API Server running on port ${PORT}`);
+    console.log(`📌 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🔗 Health: http://localhost:${PORT}/api/health\n`);
+  });
+}
 
 export default app;
