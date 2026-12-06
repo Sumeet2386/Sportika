@@ -97,8 +97,7 @@ export default function Navbar() {
   const megaMenuStyle = {
     position: 'absolute' as const,
     top: '100%',
-    left: '50%',
-    transform: 'translateX(-50%)',
+    left: 0,
     background: 'white',
     borderRadius: 16,
     boxShadow: '0 16px 60px rgba(27,31,59,0.18)',
@@ -108,6 +107,7 @@ export default function Navbar() {
     gridTemplateColumns: 'repeat(3, 1fr)',
     gap: '0 40px',
     minWidth: 480,
+    maxWidth: 'calc(100vw - 32px)',
     zIndex: 200,
     animation: 'fadeIn 0.15s ease',
   };

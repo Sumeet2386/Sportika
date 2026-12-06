@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, UserCheck, Plus, Shield, ArrowRight, Loader2 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '../store';
@@ -27,6 +27,8 @@ export function GoogleIcon({ size = 18 }: { size?: number }) {
   );
 }
 
+const GOOGLE_CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '';
+
 interface GoogleAuthButtonProps {
   label?: string;
   redirectTo?: string;
@@ -42,16 +44,18 @@ export function GoogleAuthButton({
 }: GoogleAuthButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [gsiReady, setGsiReady] = useState(false);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customName, setCustomName] = useState('');
   const [customEmail, setCustomEmail] = useState('');
   const [customError, setCustomError] = useState('');
+  const gsiBtnRef = useRef<HTMLDivElement | null>(null);
 
   const { login } = useAuthStore();
   const { addNotification } = useUIStore();
   const navigate = useNavigate();
 
-  const handleSelectAccount = async (account: { name: string; email: string; avatar?: string }) => {
+  const handleSelectAccount = async (account: { name: string; email: string; avatar?: string; accessToken?: string; credential?: string }) => {
     setLoading(true);
     setCustomError('');
     try {
@@ -75,6 +79,105 @@ export function GoogleAuthButton({
     }
   };
 
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return;
+
+    let cancelled = false;
+    const initGsi = () => {
+      const gsi = (window as any).google?.accounts?.id;
+      if (!gsi || !gsiBtnRef.current || cancelled) return false;
+
+      gsi.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response: { credential?: string }) => {
+          if (!response.credential) {
+            addNotification('error', 'Google sign-in failed.');
+            return;
+          }
+          try {
+            const base64Url = response.credential.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(decodeURIComponent(escape(atob(base64))));
+            handleSelectAccount({
+              email: payload.email,
+              name: payload.name || payload.email?.split('@')[0] || 'Athlete',
+              avatar: payload.picture,
+              credential: response.credential,
+            });
+          } catch {
+            addNotification('error', 'Could not decode Google sign-in response.');
+          }
+        },
+      });
+
+      gsiBtnRef.current.innerHTML = '';
+      gsi.renderButton(gsiBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: gsiBtnRef.current.offsetWidth || 360,
+        text: 'continue_with',
+        shape: 'rectangular',
+      });
+      setGsiReady(true);
+      return true;
+    };
+
+    if (!initGsi()) {
+      const timer = setInterval(() => {
+        if (initGsi()) clearInterval(timer);
+      }, 250);
+      return () => {
+        cancelled = true;
+        clearInterval(timer);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleGoogleClick = () => {
+    const googleOAuth = (window as any).google?.accounts?.oauth2;
+    if (GOOGLE_CLIENT_ID && googleOAuth) {
+      setLoading(true);
+      const client = googleOAuth.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        callback: async (tokenResponse: { access_token?: string; error?: string }) => {
+          if (tokenResponse.error || !tokenResponse.access_token) {
+            setLoading(false);
+            addNotification('error', 'Google sign-in was cancelled or failed.');
+            return;
+          }
+          try {
+            const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+              headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
+            });
+            const profile = await profileRes.json();
+            if (!profile.email) {
+              throw new Error('Could not retrieve email from Google.');
+            }
+            await handleSelectAccount({
+              name: profile.name || profile.email.split('@')[0],
+              email: profile.email,
+              avatar: profile.picture,
+              accessToken: tokenResponse.access_token,
+            });
+          } catch (err: any) {
+            setLoading(false);
+            addNotification('error', err.message || 'Google sign-in failed.');
+          }
+        },
+      });
+      client.requestAccessToken();
+      return;
+    }
+
+    // Fallback to built-in account selector when VITE_GOOGLE_CLIENT_ID is not configured
+    setIsOpen(true);
+  };
+
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customEmail || !customEmail.includes('@')) {
@@ -91,41 +194,56 @@ export function GoogleAuthButton({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 12,
-          padding: '12px 18px',
-          background: '#FFFFFF',
-          border: '1.5px solid #CBD5E1',
-          borderRadius: 12,
-          fontSize: '0.9rem',
-          fontWeight: 600,
-          color: '#1E293B',
-          cursor: 'pointer',
-          transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-          boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
-          ...style,
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = '#94A3B8';
-          e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)';
-          e.currentTarget.style.backgroundColor = '#F8FAFC';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = '#CBD5E1';
-          e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.04)';
-          e.currentTarget.style.backgroundColor = '#FFFFFF';
-        }}
-      >
-        <GoogleIcon size={20} />
-        <span>{label}</span>
-      </button>
+      {GOOGLE_CLIENT_ID && (
+        <div
+          ref={gsiBtnRef}
+          style={{
+            width: '100%',
+            display: gsiReady ? 'flex' : 'none',
+            justifyContent: 'center',
+            minHeight: 44,
+          }}
+        />
+      )}
+
+      {!gsiReady && (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={handleGoogleClick}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            padding: '12px 18px',
+            background: '#FFFFFF',
+            border: '1.5px solid #CBD5E1',
+            borderRadius: 12,
+            fontSize: '0.9rem',
+            fontWeight: 600,
+            color: '#1E293B',
+            cursor: 'pointer',
+            transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+            ...style,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = '#94A3B8';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)';
+            e.currentTarget.style.backgroundColor = '#F8FAFC';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = '#CBD5E1';
+            e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.04)';
+            e.currentTarget.style.backgroundColor = '#FFFFFF';
+          }}
+        >
+          <GoogleIcon size={20} />
+          <span>{label}</span>
+        </button>
+      )}
 
       {/* Google Account Selector Dialog */}
       {isOpen && (
@@ -219,13 +337,13 @@ export function GoogleAuthButton({
                 </div>
               ) : !showCustomInput ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {/* Default detected account: Sumeet Gite */}
+                  {/* Default detected account: Rohan Pawar */}
                   <div
                     onClick={() =>
                       handleSelectAccount({
-                        name: 'Sumeet Ravindra Gite',
-                        email: 'sumeetgite23@gmail.com',
-                        avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Sumeet+Gite',
+                        name: 'Rohan Pawar',
+                        email: 'rohanpawar4046@gmail.com',
+                        avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar',
                       })
                     }
                     style={{
@@ -265,11 +383,11 @@ export function GoogleAuthButton({
                           boxShadow: '0 2px 8px rgba(66, 133, 244, 0.3)',
                         }}
                       >
-                        S
+                        R
                       </div>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0F172A' }}>Sumeet Ravindra Gite</div>
-                        <div style={{ fontSize: '0.775rem', color: '#64748B' }}>sumeetgite23@gmail.com</div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0F172A' }}>Rohan Pawar</div>
+                        <div style={{ fontSize: '0.775rem', color: '#64748B' }}>rohanpawar4046@gmail.com</div>
                       </div>
                     </div>
                     <span

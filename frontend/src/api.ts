@@ -1,6 +1,13 @@
-// API Service — connects frontend to the Sportika backend with client-side fallback resilience
+// API Service — connects frontend to the Sportika backend / Supabase with client-side fallback resilience
+import { supabase } from './lib/supabase';
 
-const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
+const BASE_URL =
+  (import.meta as any).env?.VITE_API_URL ||
+  (typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? '/api'
+    : 'http://localhost:3001/api');
 
 // ── Token helpers ──
 export const getToken = (): string | null => {
@@ -32,12 +39,12 @@ const getStoredUsers = (): StoredUser[] => {
     if (!raw) {
       const initial: StoredUser[] = [
         {
-          id: 'admin_sumeet_root',
-          name: 'Sumeet Ravindra Gite',
-          email: 'sumeetgite23@gmail.com',
+          id: 'admin_rohan_root',
+          name: 'Rohan Pawar',
+          email: 'rohanpawar4046@gmail.com',
           password: 'Admin@Sportika2024',
           role: 'admin',
-          avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Sumeet+Gite',
+          avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar',
           email_verified: 1,
           created_at: new Date().toISOString(),
           addresses: [],
@@ -67,22 +74,22 @@ const getStoredUsers = (): StoredUser[] => {
       return initial;
     }
     const list: StoredUser[] = JSON.parse(raw);
-    const sumeet = list.find((u) => u.email === 'sumeetgite23@gmail.com');
-    if (!sumeet) {
+    const adminRohan = list.find((u) => u.email === 'rohanpawar4046@gmail.com');
+    if (!adminRohan) {
       list.unshift({
-        id: 'admin_sumeet_root',
-        name: 'Sumeet Ravindra Gite',
-        email: 'sumeetgite23@gmail.com',
+        id: 'admin_rohan_root',
+        name: 'Rohan Pawar',
+        email: 'rohanpawar4046@gmail.com',
         password: 'Admin@Sportika2024',
         role: 'admin',
-        avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Sumeet+Gite',
+        avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar',
         email_verified: 1,
         created_at: new Date().toISOString(),
         addresses: [],
       });
       localStorage.setItem('sportika_registered_users', JSON.stringify(list));
-    } else if (sumeet.role !== 'admin') {
-      sumeet.role = 'admin';
+    } else if (adminRohan.role !== 'admin') {
+      adminRohan.role = 'admin';
       localStorage.setItem('sportika_registered_users', JSON.stringify(list));
     }
     return list;
@@ -200,7 +207,55 @@ export const authAPI = {
       console.warn('Backend unavailable or offline, using resilient local auth engine:', backendErr.message);
     }
 
-    // 2. Resilient Client Fallback (Instant & 100% reliable)
+    // 2. Try Supabase Auth if configured
+    if (supabase) {
+      try {
+        const { data: sbData, error: sbError } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: data.password,
+          options: {
+            data: {
+              full_name: cleanName,
+              phone: data.phone || null,
+            },
+          },
+        });
+        if (sbError) {
+          if (sbError.message.toLowerCase().includes('already')) {
+            throw new Error('An account with this email already exists. Please sign in.');
+          }
+          throw sbError;
+        }
+        if (sbData.user) {
+          const isAdmin = cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in';
+          const userPayload: StoredUser = {
+            id: sbData.user.id,
+            name: cleanName,
+            email: cleanEmail,
+            phone: data.phone,
+            role: isAdmin ? 'admin' : 'customer',
+            avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName)}`,
+            email_verified: sbData.user.email_confirmed_at ? 1 : 0,
+            created_at: sbData.user.created_at || new Date().toISOString(),
+            addresses: [],
+          };
+          return {
+            success: true,
+            message: `Welcome to Sportika, ${cleanName.split(' ')[0]}!`,
+            data: {
+              user: userPayload,
+              token: sbData.session?.access_token || `sb_pending_${sbData.user.id}`,
+              refreshToken: sbData.session?.refresh_token || '',
+            },
+          };
+        }
+      } catch (sbErr: any) {
+        if (sbErr.message?.includes('already exists')) throw sbErr;
+        console.warn('Supabase register fallback:', sbErr.message);
+      }
+    }
+
+    // 3. Resilient Client Fallback (Instant & 100% reliable)
     const users = getStoredUsers();
     if (users.some((u) => u.email === cleanEmail)) {
       throw new Error('An account with this email already exists. Please sign in.');
@@ -261,18 +316,62 @@ export const authAPI = {
       console.warn('Backend unavailable, verifying against local auth engine:', backendErr.message);
     }
 
-    // 2. Resilient Client Fallback
+    // 2. Try Supabase Auth if configured
+    if (supabase) {
+      try {
+        const { data: sbData, error: sbError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: data.password,
+        });
+        if (!sbError && sbData.user && sbData.session) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', sbData.user.id)
+            .maybeSingle();
+          const { data: addresses } = await supabase
+            .from('addresses')
+            .select('*')
+            .eq('user_id', sbData.user.id);
+          const isAdmin = cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in' || profile?.role === 'admin';
+          const userPayload: StoredUser = {
+            id: sbData.user.id,
+            name: profile?.name || sbData.user.user_metadata?.full_name || cleanEmail.split('@')[0],
+            email: cleanEmail,
+            phone: profile?.phone || undefined,
+            role: isAdmin ? 'admin' : 'customer',
+            avatar: profile?.avatar || undefined,
+            email_verified: 1,
+            created_at: sbData.user.created_at || new Date().toISOString(),
+            addresses: (addresses || []).map((a: any) => ({ ...a, isDefault: Boolean(a.is_default) })),
+          };
+          return {
+            success: true,
+            message: 'Login successful!',
+            data: {
+              user: userPayload,
+              token: sbData.session.access_token,
+              refreshToken: sbData.session.refresh_token,
+            },
+          };
+        }
+      } catch (sbErr: any) {
+        console.warn('Supabase login fallback:', sbErr.message);
+      }
+    }
+
+    // 3. Resilient Client Fallback
     // Check Admin accounts
     if (
-      (cleanEmail === 'sumeetgite23@gmail.com' || cleanEmail === 'admin@sportika.in') &&
+      (cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in') &&
       (data.password === 'admin123' || data.password === 'Admin@Sportika2024')
     ) {
       const adminUser: StoredUser = {
-        id: cleanEmail === 'sumeetgite23@gmail.com' ? 'admin_sumeet_root' : 'admin_root',
-        name: cleanEmail === 'sumeetgite23@gmail.com' ? 'Sumeet Ravindra Gite' : 'Sportika Admin',
+        id: cleanEmail === 'rohanpawar4046@gmail.com' ? 'admin_rohan_root' : 'admin_root',
+        name: cleanEmail === 'rohanpawar4046@gmail.com' ? 'Rohan Pawar' : 'Sportika Admin',
         email: cleanEmail,
         role: 'admin',
-        avatar: cleanEmail === 'sumeetgite23@gmail.com' ? 'https://api.dicebear.com/7.x/initials/svg?seed=Sumeet+Gite' : undefined,
+        avatar: cleanEmail === 'rohanpawar4046@gmail.com' ? 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar' : undefined,
         email_verified: 1,
         created_at: new Date().toISOString(),
         addresses: [],
@@ -308,7 +407,7 @@ export const authAPI = {
     };
   },
 
-  googleAuth: async (data: { email: string; name?: string; avatar?: string }) => {
+  googleAuth: async (data: { email: string; name?: string; avatar?: string; credential?: string; accessToken?: string }) => {
     const cleanEmail = data.email.trim().toLowerCase();
     const name = data.name || cleanEmail.split('@')[0];
     const avatar = data.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}`;
@@ -317,17 +416,68 @@ export const authAPI = {
     try {
       const res = await apiFetch<any>('/auth/google', {
         method: 'POST',
-        body: JSON.stringify({ email: cleanEmail, name, avatar }),
+        body: JSON.stringify({
+          email: cleanEmail,
+          name,
+          avatar,
+          credential: data.credential,
+          accessToken: data.accessToken,
+        }),
       });
       if (res && res.success) return res;
     } catch (backendErr: any) {
       console.warn('Backend Google auth fallback:', backendErr.message);
     }
 
-    // 2. Resilient Client Fallback
+    // 2. Try Supabase Auth with Google ID token (credential)
+    if (supabase && data.credential) {
+      try {
+        const { data: sbData, error: sbError } = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: data.credential,
+        });
+        if (!sbError && sbData.user && sbData.session) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', sbData.user.id)
+            .maybeSingle();
+          const { data: addresses } = await supabase
+            .from('addresses')
+            .select('*')
+            .eq('user_id', sbData.user.id);
+          const resolvedEmail = (sbData.user.email || cleanEmail).toLowerCase();
+          const isAdmin = resolvedEmail === 'rohanpawar4046@gmail.com' || resolvedEmail === 'admin@sportika.in' || profile?.role === 'admin';
+          const userPayload: StoredUser = {
+            id: sbData.user.id,
+            name: profile?.name || name,
+            email: resolvedEmail,
+            phone: profile?.phone || undefined,
+            role: isAdmin ? 'admin' : 'customer',
+            avatar: profile?.avatar || avatar,
+            email_verified: 1,
+            created_at: sbData.user.created_at || new Date().toISOString(),
+            addresses: (addresses || []).map((a: any) => ({ ...a, isDefault: Boolean(a.is_default) })),
+          };
+          return {
+            success: true,
+            message: `Signed in with Google as ${userPayload.name}! 🚀`,
+            data: {
+              user: userPayload,
+              token: sbData.session.access_token,
+              refreshToken: sbData.session.refresh_token,
+            },
+          };
+        }
+      } catch (sbErr: any) {
+        console.warn('Supabase Google auth fallback:', sbErr.message);
+      }
+    }
+
+    // 3. Resilient Client Fallback
     const users = getStoredUsers();
     let user = users.find((u) => u.email === cleanEmail);
-    const isAdmin = cleanEmail === 'sumeetgite23@gmail.com' || cleanEmail === 'admin@sportika.in';
+    const isAdmin = cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in';
 
     if (!user) {
       user = {
@@ -501,7 +651,18 @@ export const authAPI = {
         body: JSON.stringify(data),
       });
     } catch {
-      return { success: true, message: 'Profile updated locally' };
+      if (supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+          await supabase.from('profiles').update({
+            ...(data.name && { name: data.name }),
+            ...(data.phone !== undefined && { phone: data.phone }),
+            ...(data.avatar && { avatar: data.avatar }),
+            updated_at: new Date().toISOString(),
+          }).eq('id', authData.user.id);
+        }
+      }
+      return { success: true, message: 'Profile updated' };
     }
   },
 
@@ -512,13 +673,38 @@ export const authAPI = {
     });
   },
 
-  addAddress: async (address: object) => {
+  addAddress: async (address: any) => {
     try {
       return await apiFetch('/auth/addresses', {
         method: 'POST',
         body: JSON.stringify(address),
       });
     } catch {
+      if (supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+          const { data: inserted } = await supabase
+            .from('addresses')
+            .insert({
+              user_id: authData.user.id,
+              name: address.name,
+              phone: address.phone,
+              line1: address.line1,
+              line2: address.line2 || null,
+              city: address.city,
+              state: address.state,
+              pincode: address.pincode,
+              country: address.country || 'India',
+              is_default: Boolean(address.isDefault),
+              type: address.type || 'home',
+            })
+            .select()
+            .single();
+          if (inserted) {
+            return { success: true, data: { ...inserted, isDefault: Boolean(inserted.is_default) } };
+          }
+        }
+      }
       return { success: true, message: 'Address saved locally' };
     }
   },
@@ -529,26 +715,103 @@ export const authAPI = {
         method: 'DELETE',
       });
     } catch {
-      return { success: true, message: 'Address deleted locally' };
+      if (supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+          await supabase.from('addresses').delete().eq('id', id).eq('user_id', authData.user.id);
+        }
+      }
+      return { success: true, message: 'Address deleted' };
     }
   },
 };
 
 // ── Orders API ──
 export const ordersAPI = {
-  create: async (orderData: object) => {
-    return apiFetch('/orders', {
-      method: 'POST',
-      body: JSON.stringify(orderData),
-    });
+  create: async (orderData: any) => {
+    try {
+      return await apiFetch('/orders', {
+        method: 'POST',
+        body: JSON.stringify(orderData),
+      });
+    } catch (err) {
+      if (supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+          const orderNumber = `SPT-${Date.now().toString(36).toUpperCase()}`;
+          const { data: inserted, error } = await supabase
+            .from('orders')
+            .insert({
+              order_number: orderNumber,
+              user_id: authData.user.id,
+              items: orderData.items || [],
+              address: orderData.address || {},
+              payment: { method: orderData.paymentMethod || 'cod' },
+              status: 'pending',
+              subtotal: orderData.subtotal || 0,
+              discount: orderData.discount || 0,
+              shipping: orderData.shipping || 0,
+              tax: orderData.tax || 0,
+              total: orderData.total || 0,
+              coupon_code: orderData.couponCode || null,
+              coupon_discount: orderData.couponDiscount || 0,
+              notes: orderData.notes || null,
+              tracking: [{
+                status: 'pending',
+                label: 'Order Placed',
+                description: 'Your order has been received and is being processed.',
+                timestamp: new Date().toISOString(),
+                completed: true,
+              }],
+            })
+            .select()
+            .single();
+          if (!error && inserted) {
+            return { success: true, message: `Order ${inserted.order_number} placed!`, data: inserted };
+          }
+        }
+      }
+      throw err;
+    }
   },
 
   getMyOrders: async () => {
-    return apiFetch('/orders');
+    try {
+      return await apiFetch('/orders');
+    } catch (err) {
+      if (supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+          const { data, error } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('user_id', authData.user.id)
+            .order('created_at', { ascending: false });
+          if (!error) return { success: true, data: data || [] };
+        }
+      }
+      throw err;
+    }
   },
 
   getOrder: async (id: string) => {
-    return apiFetch(`/orders/${id}`);
+    try {
+      return await apiFetch(`/orders/${id}`);
+    } catch (err) {
+      if (supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+          const { data, error } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('id', id)
+            .eq('user_id', authData.user.id)
+            .single();
+          if (!error && data) return { success: true, data };
+        }
+      }
+      throw err;
+    }
   },
 };
 

@@ -63,15 +63,14 @@ export default function MobileMenu() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
               {[
-                { icon: '👕', name: 'T-Shirts', to: '/products?sub=tshirts' },
-                { icon: '🩳', name: 'Shorts', to: '/products?sub=shorts' },
-                { icon: '🧥', name: 'Jackets', to: '/products?sub=jackets' },
-                { icon: '👖', name: 'Track Pants', to: '/products?sub=track-pants' },
+                { name: 'T-Shirts', to: '/products?sub=tshirts' },
+                { name: 'Shorts', to: '/products?sub=shorts' },
+                { name: 'Jackets', to: '/products?sub=jackets' },
+                { name: 'Track Pants', to: '/products?sub=track-pants' },
               ].map(cat => (
                 <button key={cat.name} onClick={() => handleNav(cat.to)}
-                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '12px 4px', background: '#F5F6FA', borderRadius: 12, border: 'none', cursor: 'pointer' }}>
-                  <span style={{ fontSize: '1.5rem' }}>{cat.icon}</span>
-                  <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.7rem', color: '#4A5280', textAlign: 'center' }}>{cat.name}</span>
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '12px 4px', background: '#F5F6FA', borderRadius: 12, border: 'none', cursor: 'pointer' }}>
+                  <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.75rem', color: '#4A5280', textAlign: 'center' }}>{cat.name}</span>
                 </button>
               ))}
             </div>

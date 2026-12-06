@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   MapPin, CreditCard, Truck, CheckCircle2, Plus, Shield, ShieldCheck, Lock,
-  ArrowRight, ArrowLeft, Check, Sparkles, X, Tag, AlertCircle
+  ArrowRight, ArrowLeft, Check, Sparkles, X, Tag, AlertCircle, LocateFixed, Loader2
 } from 'lucide-react';
+import { detectCurrentAddress } from '../lib/geolocation';
 import { useCartStore, useAuthStore, useOrderStore, useProductStore, useUIStore, useCouponStore } from '../store';
 import { ApiError, paymentAPI } from '../api';
 import type { PriceBreakdown } from '../api';
@@ -76,6 +77,7 @@ export default function CheckoutPage() {
 
   // New Address Inline Modal
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
+  const [detectingLocation, setDetectingLocation] = useState(false);
   const [newAddr, setNewAddr] = useState<Omit<Address, 'id'>>({
     name: '',
     phone: '',
@@ -1119,6 +1121,48 @@ export default function CheckoutPage() {
             </div>
             <form onSubmit={handleAddNewAddress}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <button
+                  type="button"
+                  disabled={detectingLocation}
+                  onClick={async () => {
+                    setDetectingLocation(true);
+                    try {
+                      const detected = await detectCurrentAddress();
+                      setNewAddr((f) => ({
+                        ...f,
+                        line1: detected.line1 || f.line1,
+                        line2: detected.line2 || f.line2,
+                        city: detected.city || f.city,
+                        state: detected.state || f.state,
+                        pincode: detected.pincode || f.pincode,
+                      }));
+                      addNotification('success', 'Location detected and filled!');
+                    } catch (err: any) {
+                      addNotification('error', err.message || 'Could not detect location.');
+                    } finally {
+                      setDetectingLocation(false);
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    border: '1.5px dashed #3D52D5',
+                    background: '#F0F4FF',
+                    color: '#3D52D5',
+                    fontFamily: 'Outfit',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    cursor: detectingLocation ? 'wait' : 'pointer',
+                  }}
+                >
+                  {detectingLocation ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <LocateFixed size={16} />}
+                  <span>{detectingLocation ? 'Detecting your location...' : 'Auto-Detect Current Location'}</span>
+                </button>
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <div className="form-group">
                     <label className="form-label">Full Name *</label>

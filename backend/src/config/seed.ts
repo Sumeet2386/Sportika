@@ -16,8 +16,8 @@ const genId = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) 
 
 const ADMINS = [
   {
-    email: 'sumeetgite23@gmail.com',
-    name: 'Sumeet Ravindra Gite',
+    email: 'rohanpawar4046@gmail.com',
+    name: 'Rohan Pawar',
     password: 'Admin@Sportika2024',
   },
   {

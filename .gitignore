@@ -25,6 +25,8 @@ backend/data/*.db-wal
 .cache/
 coverage/
 uploads/
+.cloudflare/
+.wrangler/
 
 # OS / Editor
 .DS_Store

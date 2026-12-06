@@ -400,7 +400,6 @@ export default function ProductsPage() {
                           setSearchParams(params);
                         }}
                       >
-                        <span style={{ fontSize: '0.9rem' }}>{sc.icon}</span>
                         <span>{sc.name}</span>
                       </div>
                     );

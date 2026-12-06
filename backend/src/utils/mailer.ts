@@ -1,29 +1,10 @@
-import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'sumeetgite23@gmail.com';
-const SMTP_USER = process.env.SMTP_USER || 'sumeetgite23@gmail.com';
-const SMTP_PASS = process.env.SMTP_PASS || '';
-
-// Create reusable transporter
-const createTransporter = () => {
-  if (!SMTP_PASS || SMTP_PASS === 'your_app_password') {
-    return null;
-  }
-
-  return nodemailer.createTransport({
-    service: 'gmail',
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true, // true for 465, false for 587
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-  });
-};
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'rohanpawar4046@gmail.com';
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const RESEND_FROM = process.env.RESEND_FROM || 'Sportika Official <noreply@sportika.in>';
 
 export interface SendOtpOptions {
   toEmail: string;
@@ -33,7 +14,7 @@ export interface SendOtpOptions {
 }
 
 /**
- * Send an OTP verification email to a customer from sumeetgite23@gmail.com
+ * Send an OTP verification email to a customer via Resend
  */
 export async function sendOtpEmail({
   toEmail,
@@ -41,7 +22,6 @@ export async function sendOtpEmail({
   otp,
   type = 'registration',
 }: SendOtpOptions): Promise<{ success: boolean; messageId?: string; simulated?: boolean }> {
-  const transporter = createTransporter();
 
   const title =
     type === 'registration'
@@ -148,29 +128,42 @@ export async function sendOtpEmail({
 </html>
   `;
 
-  if (!transporter) {
-    console.log(`\n📬 [MAIL SIMULATOR - Live Transporter Not Configured]`);
-    console.log(`From: Sportika <${ADMIN_EMAIL}>`);
+  if (!RESEND_API_KEY || RESEND_API_KEY === 're_your_api_key_here') {
+    console.log(`\n📬 [MAIL SIMULATOR - RESEND_API_KEY Not Configured]`);
+    console.log(`From: ${RESEND_FROM}`);
     console.log(`To: ${toEmail}`);
     console.log(`Subject: ${title}`);
     console.log(`OTP Code: [ ${otp} ]`);
-    console.log(`Tip: Add SMTP_PASS (Gmail 16-character App Password) in backend/.env to send real emails to inbox.\n`);
+    console.log(`Tip: Add RESEND_API_KEY in backend/.env to send real emails via Resend.\n`);
     return { success: true, simulated: true };
   }
 
   try {
-    const info = await transporter.sendMail({
-      from: `"Sportika Official" <${ADMIN_EMAIL}>`,
-      to: toEmail,
-      subject: `🔐 ${otp} is your Sportika verification code`,
-      html,
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: RESEND_FROM,
+        to: [toEmail],
+        reply_to: ADMIN_EMAIL,
+        subject: `🔐 ${otp} is your Sportika verification code`,
+        html,
+      }),
     });
 
-    console.log(`✅ [Real Email Sent via Gmail SMTP]: Message ID: ${info.messageId} to ${toEmail}`);
-    return { success: true, messageId: info.messageId, simulated: false };
+    const data = (await response.json()) as { id?: string; message?: string };
+    if (!response.ok) {
+      throw new Error(data.message || `Resend API error (${response.status})`);
+    }
+
+    console.log(`✅ [Email Sent via Resend]: ID: ${data.id} to ${toEmail}`);
+    return { success: true, messageId: data.id, simulated: false };
   } catch (error: any) {
-    console.error(`❌ [SMTP Send Error]:`, error.message);
-    // Still return success with simulated=true so customer registration doesn't fail
+    console.error(`❌ [Resend Send Error]:`, error.message);
+    // Still return simulated=true so customer registration doesn't fail
     return { success: false, simulated: true };
   }
 }

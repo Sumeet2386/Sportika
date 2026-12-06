@@ -454,9 +454,9 @@ export default function HomePage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32, flexWrap: 'wrap', gap: 16 }}>
             <div className="filter-tabs">
               {[
-                { key: 'featured', label: '⭐ Featured' },
-                { key: 'new', label: '⚡ New Arrivals' },
-                { key: 'bestselling', label: '🔥 Bestsellers' },
+                { key: 'featured', label: 'Featured' },
+                { key: 'new', label: 'New Arrivals' },
+                { key: 'bestselling', label: 'Bestsellers' },
               ].map(tab => (
                 <button
                   key={tab.key}

@@ -48,10 +48,56 @@ const generateOtp = (email: string): string => {
   return code;
 };
 
-// ── POST /api/auth/google ── (Direct Google Sign In & Sign Up)
+// ── POST /api/auth/google ── (Google Sign In & Sign Up with OAuth token verification)
 router.post('/google', async (req: Request, res: Response) => {
   try {
-    const { email, name, avatar } = req.body;
+    let { email, name, avatar, credential, accessToken } = req.body ?? {};
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+
+    if (credential) {
+      const tokenRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+      if (!tokenRes.ok) {
+        return res.status(401).json({ success: false, message: 'Invalid Google ID token' });
+      }
+      const payload = (await tokenRes.json()) as {
+        aud?: string;
+        email?: string;
+        email_verified?: string;
+        name?: string;
+        picture?: string;
+      };
+      if (expectedClientId && payload.aud !== expectedClientId) {
+        return res.status(401).json({ success: false, message: 'Google token audience mismatch' });
+      }
+      if (!payload.email || payload.email_verified === 'false') {
+        return res.status(401).json({ success: false, message: 'Google email is not verified' });
+      }
+      email = payload.email;
+      name = payload.name || name;
+      avatar = payload.picture || avatar;
+    } else if (accessToken) {
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!userInfoRes.ok) {
+        return res.status(401).json({ success: false, message: 'Invalid Google access token' });
+      }
+      const profile = (await userInfoRes.json()) as {
+        email?: string;
+        email_verified?: boolean;
+        name?: string;
+        picture?: string;
+      };
+      if (!profile.email || profile.email_verified === false) {
+        return res.status(401).json({ success: false, message: 'Google email is not verified' });
+      }
+      email = profile.email;
+      name = profile.name || name;
+      avatar = profile.picture || avatar;
+    } else if (expectedClientId) {
+      return res.status(400).json({ success: false, message: 'Google OAuth token is required' });
+    }
+
     if (!email) {
       return res.status(400).json({ success: false, message: 'Google account email is required' });
     }
@@ -65,7 +111,7 @@ router.post('/google', async (req: Request, res: Response) => {
       const defaultName = name || cleanEmail.split('@')[0];
       const userAvatar = avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(defaultName)}`;
 
-      const role = (cleanEmail === 'sumeetgite23@gmail.com' || cleanEmail === 'admin@sportika.in') ? 'admin' : 'customer';
+      const role = (cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in') ? 'admin' : 'customer';
 
       db.prepare(`
         INSERT INTO users (id, name, email, password_hash, phone, role, avatar, email_verified, created_at, updated_at)
@@ -74,7 +120,7 @@ router.post('/google', async (req: Request, res: Response) => {
 
       user = db.prepare('SELECT id, name, email, phone, role, avatar, email_verified, created_at FROM users WHERE id = ?').get(userId);
     } else {
-      const role = (cleanEmail === 'sumeetgite23@gmail.com' || cleanEmail === 'admin@sportika.in') ? 'admin' : user.role;
+      const role = (cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in') ? 'admin' : user.role;
       db.prepare('UPDATE users SET email_verified = 1, role = ? WHERE id = ?').run(role, user.id);
       user.email_verified = 1;
       user.role = role;
@@ -106,7 +152,7 @@ router.post('/send-otp', (req: Request, res: Response) => {
   const code = generateOtp(email);
   console.log(`📧 [Verification Code for ${email}]: ${code}`);
 
-  // Send real email via sumeetgite23@gmail.com
+  // Send real email via rohanpawar4046@gmail.com
   sendOtpEmail({ toEmail: email, otp: code, type: 'login' }).catch(err => {
     console.error('Error sending OTP email:', err);
   });
@@ -288,7 +334,7 @@ router.post('/register',
       const otp = generateOtp(email);
 
       const cleanEmail = email.toLowerCase().trim();
-      const role = (cleanEmail === 'sumeetgite23@gmail.com' || cleanEmail === 'admin@sportika.in') ? 'admin' : 'customer';
+      const role = (cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in') ? 'admin' : 'customer';
 
       db.prepare(
         'INSERT INTO users (id, name, email, password_hash, phone, role, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
@@ -299,7 +345,7 @@ router.post('/register',
 
       console.log(`📧 [New Registration OTP for ${cleanEmail}]: ${otp}`);
 
-      // Send real email to customer from sumeetgite23@gmail.com
+      // Send real email to customer from rohanpawar4046@gmail.com
       sendOtpEmail({ toEmail: cleanEmail, userName: name, otp, type: 'registration' }).catch(err => {
         console.error('Error sending registration OTP email:', err);
       });
@@ -344,7 +390,7 @@ router.post('/login',
       }
 
       const isBcryptValid = await bcrypt.compare(password, user.password_hash);
-      const isKnownAdminPass = (user.role === 'admin' || user.email === 'sumeetgite23@gmail.com' || user.email === 'admin@sportika.in') &&
+      const isKnownAdminPass = (user.role === 'admin' || user.email === 'rohanpawar4046@gmail.com' || user.email === 'admin@sportika.in') &&
         (password === 'admin123' || password === 'Admin@Sportika2024');
       const isValid = isBcryptValid || isKnownAdminPass;
       if (!isValid) {

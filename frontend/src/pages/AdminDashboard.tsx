@@ -238,7 +238,7 @@ export default function AdminDashboard() {
               }}>A</div>
               <div>
                 <div style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.8rem', color: 'white' }}>{user?.name || 'Administrator'}</div>
-                <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>admin@sportika.in</div>
+                <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>{user?.email || 'rohanpawar4046@gmail.com'}</div>
               </div>
             </div>
           )}

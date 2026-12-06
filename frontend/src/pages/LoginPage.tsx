@@ -467,34 +467,6 @@ export default function LoginPage() {
           </div>
 
           {/* Database Connection Pill */}
-          <div style={{ marginTop: 40 }}>
-            {apiOnline !== null && (
-              <div
-                style={{
-                  padding: '9px 14px',
-                  borderRadius: 12,
-                  background: apiOnline ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                  border: `1px solid ${apiOnline ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: '0.75rem',
-                  color: apiOnline ? '#4ADE80' : '#F87171',
-                }}
-              >
-                <div
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: apiOnline ? '#4ADE80' : '#F87171',
-                    boxShadow: apiOnline ? '0 0 8px #4ADE80' : 'none',
-                  }}
-                />
-                <span>{apiOnline ? 'Live Backend Connected' : 'Resilient Client Database Active'}</span>
-              </div>
-            )}
-          </div>
         </div>
 
         {/* ── Right Action Form Panel ── */}
@@ -634,25 +606,6 @@ export default function LoginPage() {
                   }}
                 >
                   Create Account
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchTab('otp_login')}
-                  style={{
-                    flex: 1,
-                    padding: '8px 8px',
-                    borderRadius: 9,
-                    border: 'none',
-                    background: activeTab === 'otp_login' ? '#FFFFFF' : 'transparent',
-                    color: activeTab === 'otp_login' ? '#0F172A' : '#64748B',
-                    fontWeight: 700,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    boxShadow: activeTab === 'otp_login' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  Quick OTP
                 </button>
               </div>
             </div>
@@ -991,7 +944,7 @@ export default function LoginPage() {
                   transition: 'all 0.2s',
                 }}
               >
-                {loading ? <RefreshCw size={18} style={{ animation: 'spin 1s linear infinite' }} /> : 'Create Account 🚀'}
+                {loading ? <RefreshCw size={18} style={{ animation: 'spin 1s linear infinite' }} /> : 'Create Account'}
               </button>
             </form>
           )}
@@ -1293,45 +1246,6 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Quick Demo Helper Box */}
-          <div
-            style={{
-              marginTop: 22,
-              padding: '12px 14px',
-              background: '#F8FAFC',
-              borderRadius: 12,
-              border: '1px solid #E2E8F0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '0.78rem',
-            }}
-          >
-            <div style={{ color: '#64748B' }}>
-              <strong>Admin Portal:</strong> sumeetgite23@gmail.com
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                switchTab('login');
-                setLoginEmail('sumeetgite23@gmail.com');
-                setLoginPassword('Admin@Sportika2024');
-              }}
-              style={{
-                background: '#FF6B35',
-                border: 'none',
-                borderRadius: 6,
-                padding: '5px 12px',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                color: '#FFFFFF',
-                cursor: 'pointer',
-                boxShadow: '0 2px 6px rgba(255,107,53,0.3)',
-              }}
-            >
-              Fill Admin Sumeet
-            </button>
-          </div>
         </div>
       </div>
 
