@@ -53,7 +53,7 @@ const SLIDES = [
     tag: 'BESTSELLER DROP',
     headline: ['PERFORMANCE', 'MEETS STYLE.'],
     accent: 'EXCLUSIVELY.',
-    sub: "From the track to the street — Sportika's premium gear moves with you.",
+    sub: "From the track to the street, Sportika's premium gear moves with you.",
     cta: { label: 'Shop Bestsellers', to: '/products?filter=bestselling', secondary: 'View Sale', toSecondary: '/products?filter=sale' },
     img: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=1400&q=80',
     badge: { text: '🔥 Hot Picks', color: '#EF4444' },
@@ -176,11 +176,6 @@ export default function HomePage() {
                 {/* Content */}
                 <div className="container" style={{ position: 'relative', zIndex: 2, minHeight: '88vh', display: 'flex', alignItems: 'center' }}>
                   <div style={{ maxWidth: 680, padding: '80px 0' }}>
-                    {/* Tag */}
-                    <div className="hero-tag">
-                      <Zap size={11} fill="#FF8F5B" /> {s.tag}
-                    </div>
-
                     {/* Headline */}
                     <h1 style={{
                       fontFamily: "'Barlow Condensed', sans-serif",
@@ -295,15 +290,6 @@ export default function HomePage() {
               <ChevronRight size={18} />
             </button>
           </div>
-        </div>
-
-        {/* Extra 5% off bar */}
-        <div style={{
-          background: 'linear-gradient(90deg, #FF6B35 0%, #E85A20 100%)',
-          color: 'white', textAlign: 'center', padding: '13px 20px',
-          fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.9rem', letterSpacing: '0.03em',
-        }}>
-          ⚡ EXTRA 5% OFF ON ORDERS ABOVE ₹1,599 — Use code <strong style={{ letterSpacing: 2 }}>SPORT5</strong>
         </div>
       </section>
 

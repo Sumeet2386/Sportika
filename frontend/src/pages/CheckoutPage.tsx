@@ -95,6 +95,7 @@ export default function CheckoutPage() {
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [placedOrderNumber, setPlacedOrderNumber] = useState('');
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Stores
   const { items, getSubtotal, couponCode, couponDiscount, clearCart, applyCoupon, removeCoupon } = useCartStore();
@@ -437,6 +438,11 @@ export default function CheckoutPage() {
     if (!currentAddress) {
       addNotification('error', 'Please add or select a delivery address first.');
       setStep(1);
+      return;
+    }
+
+    if (!acceptedTerms) {
+      addNotification('error', 'Please accept the Terms & Conditions before processing payment.');
       return;
     }
 
@@ -875,6 +881,44 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
+                {/* Terms & Conditions Acceptance */}
+                <label
+                  htmlFor="accept-terms-checkbox"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    padding: '14px 16px',
+                    borderRadius: 12,
+                    background: acceptedTerms ? '#F0FDF4' : '#F8FAFF',
+                    border: `1.5px solid ${acceptedTerms ? '#86EFAC' : '#E2E8F8'}`,
+                    marginBottom: 18,
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    color: '#334155',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <input
+                    id="accept-terms-checkbox"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    style={{ marginTop: 3, width: 16, height: 16, accentColor: '#1565C0', cursor: 'pointer' }}
+                  />
+                  <span>
+                    I have read and agree to the{' '}
+                    <Link to="/terms" target="_blank" style={{ color: '#1565C0', fontWeight: 700, textDecoration: 'underline' }}>
+                      Terms &amp; Conditions
+                    </Link>{' '}
+                    and{' '}
+                    <Link to="/privacy" target="_blank" style={{ color: '#1565C0', fontWeight: 700, textDecoration: 'underline' }}>
+                      Privacy Policy
+                    </Link>{' '}
+                    before processing payment.
+                  </span>
+                </label>
+
                 {/* Place Order CTA */}
                 <div style={{ display: 'flex', gap: 12 }}>
                   <button className="btn btn-ghost" onClick={() => setStep(2)}>
@@ -893,9 +937,19 @@ export default function CheckoutPage() {
                   ) : (
                   <button
                     className="btn btn-secondary btn-lg"
-                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: '1.05rem', fontWeight: 800 }}
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      fontSize: '1.05rem',
+                      fontWeight: 800,
+                      opacity: !acceptedTerms && !loading ? 0.6 : 1,
+                      cursor: !acceptedTerms && !loading ? 'not-allowed' : 'pointer',
+                    }}
                     onClick={handlePlaceOrder}
-                    disabled={loading}
+                    disabled={loading || !acceptedTerms}
                     id="place-order-submit-btn"
                   >
                     {loading ? (

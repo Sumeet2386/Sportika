@@ -114,17 +114,6 @@ export default function Navbar() {
 
   return (
     <>
-      {/* ── Announcement Bar ── */}
-      <div className="announcement-bar">
-        <div className="announce-inner">
-          <span>🚀 Free Shipping on all orders</span>
-          <span className="announce-divider" />
-          <span>Use code <strong>SPORT5</strong> — Extra 5% off on your first order</span>
-          <span className="announce-divider" />
-          <span>⚡ New Collection Just Dropped!</span>
-        </div>
-      </div>
-
       {/* ── Main Navbar (two-row like Technosport) ── */}
       <nav className={`navbar ${scrolled ? 'scrolled' : ''}`} role="navigation">
         <div className="container navbar-inner">

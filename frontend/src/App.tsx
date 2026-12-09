@@ -25,7 +25,7 @@ import {
   ContactPage,
   FaqPage
 } from './pages/PolicyPages';
-import { useUIStore, useAuthStore, useCartStore } from './store';
+import { useUIStore, useAuthStore, useCartStore, useProductStore } from './store';
 
 // Protected route wrapper
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
@@ -100,10 +100,15 @@ function ScrollToTop() {
   return null;
 }
 
-// Hydrate cart from SQLite database on app load if logged in
+// Hydrate cart and product catalog on app load
 function CartInitializer() {
   const { isAuthenticated } = useAuthStore();
   const { fetchCart } = useCartStore();
+  const { fetchProducts } = useProductStore();
+
+  React.useEffect(() => {
+    void fetchProducts();
+  }, [fetchProducts]);
 
   React.useEffect(() => {
     if (isAuthenticated) {
@@ -157,6 +162,7 @@ export default function App() {
         <Route path="/privacy" element={<MainLayout><PrivacyPolicyPage /></MainLayout>} />
         <Route path="/terms" element={<MainLayout><TermsPage /></MainLayout>} />
         <Route path="/contact" element={<MainLayout><ContactPage /></MainLayout>} />
+        <Route path="/support" element={<MainLayout><ContactPage /></MainLayout>} />
         <Route path="/faq" element={<MainLayout><FaqPage /></MainLayout>} />
 
         {/* Fallback */}

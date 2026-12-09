@@ -4,9 +4,10 @@ import {
   LayoutDashboard, Package, ShoppingBag, Users, Tag, Settings,
   DollarSign, ShoppingCart, LogOut, Plus,
   Edit3, Trash2, Eye, Search, ChevronDown, Bell,
-  ArrowUpRight, ArrowDownRight, Menu, X, Check, AlertTriangle, Printer, ExternalLink
+  ArrowUpRight, ArrowDownRight, Menu, X, Check, AlertTriangle, Printer, ExternalLink, Upload, Loader2
 } from 'lucide-react';
 import { useAuthStore, useProductStore, useOrderStore, useCouponStore, useUIStore } from '../store';
+import { supabase } from '../lib/supabase';
 import type { Product, Order, OrderStatus, Coupon } from '../types';
 
 type AdminTab = 'dashboard' | 'products' | 'orders' | 'customers' | 'coupons' | 'settings';
@@ -28,6 +29,7 @@ export default function AdminDashboard() {
   // Modals state
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
 
@@ -890,7 +892,64 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">High-Resolution Image URL</label>
+                  <label className="form-label">Product Image (Upload or URL)</label>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '9px 14px',
+                        borderRadius: 10,
+                        border: '1.5px dashed #1565C0',
+                        background: '#EFF6FF',
+                        color: '#1565C0',
+                        fontWeight: 700,
+                        fontSize: '0.82rem',
+                        cursor: uploadingImage ? 'wait' : 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {uploadingImage ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : <Upload size={15} />}
+                      <span>{uploadingImage ? 'Uploading...' : 'Upload Image File'}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        style={{ display: 'none' }}
+                        disabled={uploadingImage}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (file.size > 5 * 1024 * 1024) {
+                            addNotification('error', 'Image must be smaller than 5 MB.');
+                            return;
+                          }
+                          if (!supabase) {
+                            addNotification('error', 'Supabase Storage is not configured.');
+                            return;
+                          }
+                          setUploadingImage(true);
+                          try {
+                            const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+                            const path = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+                            const { error } = await supabase.storage
+                              .from('product-images')
+                              .upload(path, file, { upsert: true, contentType: file.type });
+                            if (error) throw error;
+                            const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(path);
+                            setProductForm((f) => ({ ...f, image: urlData.publicUrl }));
+                            addNotification('success', 'Product image uploaded!');
+                          } catch (err: any) {
+                            addNotification('error', err?.message || 'Image upload failed (admin Supabase session required).');
+                          } finally {
+                            setUploadingImage(false);
+                            e.target.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                    <span style={{ fontSize: '0.75rem', color: '#64748B' }}>PNG, JPG, WEBP up to 5 MB</span>
+                  </div>
                   <input
                     type="url"
                     className="form-input"

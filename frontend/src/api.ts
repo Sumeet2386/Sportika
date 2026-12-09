@@ -35,64 +35,13 @@ export interface StoredUser {
 
 const getStoredUsers = (): StoredUser[] => {
   try {
+    // Purge legacy plaintext-password storage if present
     const raw = localStorage.getItem('sportika_registered_users');
-    if (!raw) {
-      const initial: StoredUser[] = [
-        {
-          id: 'admin_rohan_root',
-          name: 'Rohan Pawar',
-          email: 'rohanpawar4046@gmail.com',
-          password: 'Admin@Sportika2024',
-          role: 'admin',
-          avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar',
-          email_verified: 1,
-          created_at: new Date().toISOString(),
-          addresses: [],
-        },
-        {
-          id: 'admin_sportika_root',
-          name: 'Sportika Admin',
-          email: 'admin@sportika.in',
-          password: 'Admin@Sportika2024',
-          role: 'admin',
-          email_verified: 1,
-          created_at: new Date().toISOString(),
-          addresses: [],
-        },
-        {
-          id: 'demo_user_test',
-          name: 'Demo Athlete',
-          email: 'any@email.com',
-          password: 'password123',
-          role: 'customer',
-          email_verified: 1,
-          created_at: new Date().toISOString(),
-          addresses: [],
-        },
-      ];
-      localStorage.setItem('sportika_registered_users', JSON.stringify(initial));
-      return initial;
+    if (raw && raw.includes('"password"')) {
+      localStorage.removeItem('sportika_registered_users');
+      return [];
     }
-    const list: StoredUser[] = JSON.parse(raw);
-    const adminRohan = list.find((u) => u.email === 'rohanpawar4046@gmail.com');
-    if (!adminRohan) {
-      list.unshift({
-        id: 'admin_rohan_root',
-        name: 'Rohan Pawar',
-        email: 'rohanpawar4046@gmail.com',
-        password: 'Admin@Sportika2024',
-        role: 'admin',
-        avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar',
-        email_verified: 1,
-        created_at: new Date().toISOString(),
-        addresses: [],
-      });
-      localStorage.setItem('sportika_registered_users', JSON.stringify(list));
-    } else if (adminRohan.role !== 'admin') {
-      adminRohan.role = 'admin';
-      localStorage.setItem('sportika_registered_users', JSON.stringify(list));
-    }
-    return list;
+    return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
@@ -178,33 +127,13 @@ export const authAPI = {
       });
 
       if (res && res.success) {
-        // Also persist locally
-        const users = getStoredUsers();
-        const existingIdx = users.findIndex((u) => u.email === cleanEmail);
-        const userData: StoredUser = {
-          id: res.data?.user?.id || `usr_${Date.now()}`,
-          name: cleanName,
-          email: cleanEmail,
-          password: data.password,
-          phone: data.phone,
-          role: 'customer',
-          email_verified: 1,
-          created_at: new Date().toISOString(),
-          addresses: [],
-        };
-        if (existingIdx >= 0) {
-          users[existingIdx] = userData;
-        } else {
-          users.push(userData);
-        }
-        saveStoredUsers(users);
         return res;
       }
     } catch (backendErr: any) {
-      if (backendErr.message && backendErr.message.includes('already exists')) {
+      if (backendErr instanceof ApiError) {
         throw new Error(backendErr.message);
       }
-      console.warn('Backend unavailable or offline, using resilient local auth engine:', backendErr.message);
+      console.warn('Backend unavailable, trying Supabase auth:', backendErr.message);
     }
 
     // 2. Try Supabase Auth if configured
@@ -313,7 +242,10 @@ export const authAPI = {
         return res;
       }
     } catch (backendErr: any) {
-      console.warn('Backend unavailable, verifying against local auth engine:', backendErr.message);
+      if (backendErr instanceof ApiError) {
+        throw new Error(backendErr.message);
+      }
+      console.warn('Backend unavailable, trying Supabase auth:', backendErr.message);
     }
 
     // 2. Try Supabase Auth if configured
@@ -360,51 +292,7 @@ export const authAPI = {
       }
     }
 
-    // 3. Resilient Client Fallback
-    // Check Admin accounts
-    if (
-      (cleanEmail === 'rohanpawar4046@gmail.com' || cleanEmail === 'admin@sportika.in') &&
-      (data.password === 'admin123' || data.password === 'Admin@Sportika2024')
-    ) {
-      const adminUser: StoredUser = {
-        id: cleanEmail === 'rohanpawar4046@gmail.com' ? 'admin_rohan_root' : 'admin_root',
-        name: cleanEmail === 'rohanpawar4046@gmail.com' ? 'Rohan Pawar' : 'Sportika Admin',
-        email: cleanEmail,
-        role: 'admin',
-        avatar: cleanEmail === 'rohanpawar4046@gmail.com' ? 'https://api.dicebear.com/7.x/initials/svg?seed=Rohan+Pawar' : undefined,
-        email_verified: 1,
-        created_at: new Date().toISOString(),
-        addresses: [],
-      };
-      return {
-        success: true,
-        message: 'Admin login successful! Welcome back, Admin.',
-        data: {
-          user: adminUser,
-          token: 'jwt_admin_token',
-          refreshToken: 'jwt_admin_refresh',
-        },
-      };
-    }
-
-    // Check Local Registered Users
-    const users = getStoredUsers();
-    const user = users.find((u) => u.email === cleanEmail);
-
-    if (!user || user.password !== data.password) {
-      throw new Error('Invalid email or password. Please check your credentials.');
-    }
-
-    const { password: _, ...safeUser } = user;
-    return {
-      success: true,
-      message: 'Login successful!',
-      data: {
-        user: safeUser,
-        token: `jwt_token_${user.id}`,
-        refreshToken: `jwt_refresh_${user.id}`,
-      },
-    };
+    throw new Error('Invalid email or password. Please check your credentials.');
   },
 
   googleAuth: async (data: { email: string; name?: string; avatar?: string; credential?: string; accessToken?: string }) => {

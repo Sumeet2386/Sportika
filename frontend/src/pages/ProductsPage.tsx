@@ -144,14 +144,6 @@ export default function ProductsPage() {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
             <div>
-              <div style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                background: 'rgba(255,107,53,0.2)', border: '1px solid rgba(255,107,53,0.35)',
-                color: '#FF6B35', padding: '4px 10px', borderRadius: 20,
-                fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8
-              }}>
-                <Sparkles size={11} /> High Performance Athleisure
-              </div>
               <h1 style={{
                 fontFamily: "'Barlow Condensed', sans-serif",
                 fontWeight: 900, fontSize: 'clamp(2rem, 4vw, 3rem)',

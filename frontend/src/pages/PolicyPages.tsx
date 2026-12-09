@@ -6,7 +6,37 @@ import {
 } from 'lucide-react';
 import { useUIStore } from '../store';
 
-// ── 1. SHIPPING POLICY ──
+// Shared Contact Information block for policy pages
+function PolicyContactTable() {
+  return (
+    <div style={{ marginTop: 32, paddingTop: 24, borderTop: '1px solid #E2E8F8' }}>
+      <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 10 }}>Contact Information</h2>
+      <p style={{ marginBottom: 16 }}>
+        For any questions, requests, or assistance regarding this policy, please contact Sportika using the details below:
+      </p>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem' }}>
+        <tbody>
+          <tr>
+            <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A', width: '36%', background: '#F8FAFC' }}>Support Email</td>
+            <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>
+              <a href="mailto:support@sportika.in" style={{ color: '#1565C0', fontWeight: 600 }}>support@sportika.in</a> / <a href="mailto:rohanpawar4046@gmail.com" style={{ color: '#1565C0', fontWeight: 600 }}>rohanpawar4046@gmail.com</a>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A', background: '#F8FAFC' }}>Phone / WhatsApp</td>
+            <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>+91 1800-776-784 (Mon–Sat, 9 AM – 8 PM IST)</td>
+          </tr>
+          <tr>
+            <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A', background: '#F8FAFC' }}>Business Address</td>
+            <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Plot 42, Sportika Logistics Park, Shivajinagar, Pune, Maharashtra 411005, India</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── 1. SHIPPING, EXCHANGE & RETURN POLICY ──
 export function ShippingPolicyPage() {
   return (
     <div style={{ background: '#F8FAFF', minHeight: '85vh', paddingBottom: 64 }}>
@@ -14,63 +44,89 @@ export function ShippingPolicyPage() {
         <div className="container" style={{ maxWidth: 900 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
             <Truck size={32} />
-            <h1 style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '2.2rem' }}>Shipping & Delivery Policy</h1>
+            <h1 style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '2.2rem' }}>Shipping, Exchange &amp; Return Policy</h1>
           </div>
           <p style={{ opacity: 0.85, fontSize: '1rem' }}>
-            Fast, secure, and reliable pan-India delivery for all Sportika athletes.
+            Last Updated: December 2026 | Global Delivery, Size Exchange &amp; Print Quality Guarantee
           </p>
         </div>
       </div>
 
       <div className="container" style={{ maxWidth: 900, paddingTop: 40 }}>
-        <div style={{ background: 'white', borderRadius: 24, padding: 40, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
-          <section style={{ marginBottom: 32 }}>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              1. Delivery Timelines
-            </h2>
-            <p style={{ color: '#475569', lineHeight: 1.8 }}>
-              All orders are processed and dispatched within <strong>24 to 48 hours</strong> from our central logistics hub in Pune, Maharashtra. Delivery typically takes:
-            </p>
-            <ul style={{ color: '#475569', lineHeight: 1.8, paddingLeft: 24, marginTop: 8 }}>
-              <li><strong>Metro Cities (Mumbai, Delhi NCR, Bengaluru, Hyderabad, Chennai, Kolkata):</strong> 2 to 4 business days.</li>
-              <li><strong>Tier 2 & Tier 3 Cities:</strong> 3 to 6 business days.</li>
-              <li><strong>North-East & Remote Locations:</strong> 5 to 7 business days.</li>
-            </ul>
-          </section>
+        <div style={{ background: 'white', borderRadius: 24, padding: 40, border: '1px solid #E2E8F8', color: '#475569', lineHeight: 1.8, boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
+          <p style={{ marginBottom: 24 }}>
+            Sportika is committed to delivering high-quality sports and graphic apparel across the globe. Please review our shipping timelines, size exchange rules, and print defect coverage below.
+          </p>
 
-          <section style={{ marginBottom: 32 }}>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              2. Shipping Charges
-            </h2>
-            <div style={{ background: '#F8FAFC', borderRadius: 14, padding: 20, border: '1px solid #E2E8F8' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 10, borderBottom: '1px solid #E2E8F8', marginBottom: 10 }}>
-                <span>Orders <strong>₹999 and above</strong>:</span>
-                <strong style={{ color: '#16A34A' }}>FREE SHIPPING 🎉</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Orders <strong>below ₹999</strong>:</span>
-                <strong>Flat ₹99 standard courier fee</strong>
-              </div>
-            </div>
-          </section>
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', color: '#0F172A', marginBottom: 10 }}>1. Order Processing Time</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Made-to-Order &amp; Print Care:</strong> Every T-shirt, hoodie, sweatshirt, and cap is inspected and prepared with care. Standard orders are processed and dispatched within 2–4 business days.</li>
+            <li><strong>Custom Printed Orders:</strong> Orders involving custom customer-submitted graphics may require an additional 1–2 business days for artwork verification and printing.</li>
+            <li><strong>Tracking Notification:</strong> Once dispatched, you will receive a tracking link via email and/or SMS/WhatsApp to monitor your shipment in real time.</li>
+          </ul>
 
-          <section style={{ marginBottom: 32 }}>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              3. Courier Partners & Tracking
-            </h2>
-            <p style={{ color: '#475569', lineHeight: 1.8 }}>
-              We partner with India's premier logistics providers including <strong>BlueDart, Delhivery, Shadowfax, and Xpressbees</strong>. As soon as your order is dispatched, you will receive an SMS and email containing your live tracking Air Waybill (AWB) number. You can also track your order in real-time in the <Link to="/orders" style={{ color: '#1565C0', fontWeight: 700 }}>My Orders</Link> portal.
-            </p>
-          </section>
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', color: '#0F172A', marginBottom: 10 }}>2. Domestic &amp; Global Shipping</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Domestic Deliveries (India):</strong> Typically delivered within 3–7 business days after dispatch, depending on your pin code and courier connectivity.</li>
+            <li><strong>International / Global Deliveries:</strong> We ship worldwide to global sports fans and customers. International transit typically takes 7–15 business days after dispatch, depending on destination country and local customs clearance.</li>
+            <li><strong>Shipping Charges:</strong> Shipping rates are calculated automatically at checkout based on order weight and delivery destination (Free domestic shipping on orders ₹999 and above; ₹99 flat standard fee below ₹999).</li>
+            <li><strong>Customs, Duties &amp; Taxes:</strong> For international shipments, any import duties, customs fees, or local taxes levied by the destination country are payable by the customer upon delivery.</li>
+          </ul>
 
-          <section>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              4. Damaged or Tampered Shipments
-            </h2>
-            <p style={{ color: '#475569', lineHeight: 1.8 }}>
-              If you receive a package that looks damaged or opened, please do not accept the package or take an unboxing video and immediately reach out to our team at <a href="mailto:support@sportika.in" style={{ color: '#1565C0', fontWeight: 700 }}>support@sportika.in</a>.
-            </p>
-          </section>
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', color: '#0F172A', marginBottom: 10 }}>3. Size Exchange Policy (7 Days)</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Eligibility Window:</strong> If the size you ordered does not fit properly, you may request a size exchange within 7 days of receiving your order.</li>
+            <li><strong>Condition Requirements:</strong> To qualify for a size exchange, the item must be completely unused, unwashed, unworn, free of stains/perfume/odor, and returned in its original packaging with all brand tags intact.</li>
+            <li><strong>Stock Availability:</strong> Size exchanges are subject to availability of the requested replacement size. If the desired size is out of stock, we will offer store credit or an alternative product of equal value.</li>
+            <li><strong>Custom Print Note:</strong> Custom-printed apparel made with your personal name, photo, or custom design is not eligible for size exchange unless damaged or misprinted—please check the <Link to="/size-guide" style={{ color: '#1565C0', fontWeight: 700 }}>Size Chart</Link> carefully before placing custom orders.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', color: '#0F172A', marginBottom: 10 }}>4. Damaged Product or Print/Design Defect Guarantee (48 Hours)</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Full Protection:</strong> If you receive an item with fabric damage, stitching defects, wrong product/size sent by us, or a print/design defect, Sportika will replace it at zero additional cost.</li>
+            <li><strong>How to Report:</strong> Please contact our support team within 48 hours of delivery with your Order ID and clear photos or a continuous unboxing video clearly showing the issue and the shipping label.</li>
+            <li><strong>Resolution:</strong> Once verified by our quality team, we will dispatch a fresh replacement piece promptly (or issue a full refund if a replacement cannot be fulfilled).</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', color: '#0F172A', marginBottom: 10 }}>5. Order Cancellations</h2>
+          <p style={{ marginBottom: 24 }}>
+            Orders may be cancelled within 12 hours of placement, provided printing or dispatch has not yet begun. Once an order enters print production or is handed over to the courier, it cannot be cancelled.
+          </p>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', color: '#0F172A', marginBottom: 12 }}>6. Summary Table — Quick Reference</h2>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem', marginBottom: 12 }}>
+            <thead>
+              <tr style={{ background: '#0F172A', color: 'white', textAlign: 'left' }}>
+                <th style={{ padding: '12px 14px' }}>Scenario</th>
+                <th style={{ padding: '12px 14px' }}>Window</th>
+                <th style={{ padding: '12px 14px' }}>Resolution &amp; Conditions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A' }}>Order Cancellation</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Within 12 hours</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Full refund if printing/dispatch has not started</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A' }}>Size Exchange (Standard)</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Within 7 days of delivery</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Free/standard size swap; item must be unused with tags</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A' }}>Damaged / Print Defect</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Within 48 hours of delivery</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Free replacement or full refund with unboxing photo/video</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F172A' }}>Custom-Printed Items</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>48 hours (defects only)</td>
+                <td style={{ padding: '12px 14px', border: '1px solid #E2E8F0' }}>Eligible only if damaged, misprinted, or wrong item sent</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <PolicyContactTable />
         </div>
       </div>
     </div>
@@ -79,61 +135,7 @@ export function ShippingPolicyPage() {
 
 // ── 2. RETURN & REFUND POLICY ──
 export function ReturnPolicyPage() {
-  return (
-    <div style={{ background: '#F8FAFF', minHeight: '85vh', paddingBottom: 64 }}>
-      <div style={{ background: 'linear-gradient(135deg, #1565C0, #0D47A1)', color: 'white', padding: '48px 0 36px' }}>
-        <div className="container" style={{ maxWidth: 900 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-            <RefreshCw size={32} />
-            <h1 style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '2.2rem' }}>7-Day Returns & Exchange Policy</h1>
-          </div>
-          <p style={{ opacity: 0.85, fontSize: '1rem' }}>
-            Hassle-free size exchanges and full refunds because your perfect fit matters.
-          </p>
-        </div>
-      </div>
-
-      <div className="container" style={{ maxWidth: 900, paddingTop: 40 }}>
-        <div style={{ background: 'white', borderRadius: 24, padding: 40, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
-          <section style={{ marginBottom: 32 }}>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              1. 7-Day Return Window
-            </h2>
-            <p style={{ color: '#475569', lineHeight: 1.8 }}>
-              At Sportika, we want you to feel 100% confident in your athletic gear. If you are not completely satisfied with your purchase or require a different size, you may request an exchange or return within <strong>7 days of delivery</strong>.
-            </p>
-          </section>
-
-          <section style={{ marginBottom: 32 }}>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              2. Eligibility Criteria
-            </h2>
-            <ul style={{ color: '#475569', lineHeight: 1.8, paddingLeft: 24 }}>
-              <li>Apparel must be unused, unwashed, and in its original condition.</li>
-              <li>All original brand tags, barcodes, and packaging must be intact.</li>
-              <li>Innerwear, socks, and personal protective accessories are non-returnable for hygiene reasons.</li>
-            </ul>
-          </section>
-
-          <section style={{ marginBottom: 32 }}>
-            <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.3rem', color: '#0F172A', marginBottom: 12 }}>
-              3. Reverse Pickup & Refund Process
-            </h2>
-            <p style={{ color: '#475569', lineHeight: 1.8 }}>
-              Once your return request is submitted in the <Link to="/orders" style={{ color: '#1565C0', fontWeight: 700 }}>Orders Page</Link>, our courier partner will pick up the package from your doorstep within <strong>48 hours</strong>.
-            </p>
-            <p style={{ color: '#475569', lineHeight: 1.8, marginTop: 8 }}>
-              After our quality team inspects the returned item, your refund will be processed:
-            </p>
-            <ul style={{ color: '#475569', lineHeight: 1.8, paddingLeft: 24, marginTop: 8 }}>
-              <li><strong>Prepaid Orders (Cards/UPI):</strong> Refunded directly to your original source account within <strong>3-5 business days</strong>.</li>
-              <li><strong>Cash on Delivery (COD):</strong> Refunded to your provided UPI ID or bank account details.</li>
-            </ul>
-          </section>
-        </div>
-      </div>
-    </div>
-  );
+  return <ShippingPolicyPage />;
 }
 
 // ── 3. PRIVACY POLICY ──
@@ -147,27 +149,64 @@ export function PrivacyPolicyPage() {
             <h1 style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '2.2rem' }}>Privacy Policy</h1>
           </div>
           <p style={{ opacity: 0.85, fontSize: '1rem' }}>
-            We respect your privacy and are committed to protecting your personal data under the DPDP Act.
+            Last Updated: December 2026 | How Sportika Collects, Uses &amp; Protects Your Data
           </p>
         </div>
       </div>
 
       <div className="container" style={{ maxWidth: 900, paddingTop: 40 }}>
         <div style={{ background: 'white', borderRadius: 24, padding: 40, border: '1px solid #E2E8F8', color: '#475569', lineHeight: 1.8 }}>
+          <p style={{ marginBottom: 24 }}>
+            At Sportika ("we," "our," or "us"), we respect your privacy and are committed to safeguarding the personal information you share with us while browsing our store, placing global orders, or submitting custom printing artwork.
+          </p>
+
           <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>1. Information We Collect</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Personal &amp; Contact Details:</strong> Name, email address, phone/WhatsApp number, billing address, and international/domestic shipping address provided during account registration or checkout.</li>
+            <li><strong>Order &amp; Custom Design Files:</strong> Product selections, garment sizes, order history, and any custom artwork, images, logos, or text uploaded for custom printing.</li>
+            <li><strong>Payment Information:</strong> Transaction references and payment method status. Note: Full card numbers, UPI PINs, and net banking credentials are processed securely via encrypted third-party payment gateways and are never stored on Sportika servers.</li>
+            <li><strong>Device &amp; Browsing Data:</strong> IP address, browser type, device information, referring URLs, and cookie/analytics data collected automatically to improve website speed, security, and user experience.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>2. How We Use Your Information</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Order Fulfillment &amp; Custom Printing:</strong> To process payments, print your selected or custom designs, package items, and coordinate domestic or global courier deliveries.</li>
+            <li><strong>Customer Support &amp; Exchanges:</strong> To handle size exchange requests, resolve damaged/defective print claims, and send order confirmation or tracking updates.</li>
+            <li><strong>Site Optimization &amp; Security:</strong> To detect and prevent fraudulent transactions, optimize mobile/desktop store performance, and understand product preferences.</li>
+            <li><strong>Marketing Communications (Optional):</strong> To share new sports apparel drops, offers, or promotions only if you have opted in; you may unsubscribe at any time.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>3. Custom Artwork Confidentiality</h2>
           <p style={{ marginBottom: 24 }}>
-            When you visit Sportika, create an account, or purchase athletic wear, we collect your name, email address, phone number, shipping address, and order transaction records. We do not store your raw credit/debit card numbers or UPI PINs; all payments are processed through RBI-approved gateways.
+            Custom graphics, logos, or photos uploaded by you are used strictly for fulfilling your specific print order. Sportika does not sell, publish, or redistribute your private custom designs to third parties without your explicit permission.
           </p>
 
-          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>2. How We Use Your Data</h2>
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>4. Sharing of Information with Third Parties</h2>
+          <p style={{ marginBottom: 12 }}>
+            We never sell or rent your personal data. We share necessary information with trusted operational partners required to run our business:
+          </p>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Payment Gateways:</strong> Authorized payment processors supporting UPI, credit/debit cards, net banking, and international payments.</li>
+            <li><strong>Shipping &amp; Logistics Partners:</strong> Domestic and international courier carriers and customs authorities to deliver your parcel.</li>
+            <li><strong>Website &amp; Analytics Providers:</strong> Secure hosting, cloud storage, and analytics tools bound by strict confidentiality and data protection standards.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>5. Cookies &amp; Tracking Technologies</h2>
           <p style={{ marginBottom: 24 }}>
-            Your information is strictly used to fulfill your sportswear orders, send delivery tracking updates, process returns, and (with your consent) provide member deals and new arrival alerts.
+            Sportika uses cookies and similar technologies to keep items in your shopping cart, remember currency/region preferences, and analyze site traffic. You can disable cookies through your browser settings, though certain checkout features may be affected.
           </p>
 
-          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>3. Data Protection & Security</h2>
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>6. Data Security &amp; Retention</h2>
           <p style={{ marginBottom: 24 }}>
-            We implement 256-bit SSL encryption across all browsing and checkout sessions. We never sell, rent, or trade your personal information with third-party advertising brokers.
+            We implement industry-standard SSL encryption, secure access controls, and regular security monitoring to protect your data against unauthorized access or disclosure. We retain order records only as long as necessary for customer support, tax, accounting, and legal compliance.
           </p>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>7. Your Privacy Rights</h2>
+          <p style={{ marginBottom: 0 }}>
+            Depending on your region (including India's DPDP Act, GDPR, or similar privacy laws), you have the right to request access to, correction of, or deletion of your personal data, or withdraw consent for marketing communications by contacting us.
+          </p>
+
+          <PolicyContactTable />
         </div>
       </div>
     </div>
@@ -182,30 +221,79 @@ export function TermsPage() {
         <div className="container" style={{ maxWidth: 900 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
             <FileText size={32} />
-            <h1 style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '2.2rem' }}>Terms of Service</h1>
+            <h1 style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '2.2rem' }}>Terms and Conditions</h1>
           </div>
           <p style={{ opacity: 0.85, fontSize: '1rem' }}>
-            Standard commercial agreement governing the use of Sportika Global Sportswear.
+            Last Updated: December 2026 | Applicable to Global Website &amp; Store Operations
           </p>
         </div>
       </div>
 
       <div className="container" style={{ maxWidth: 900, paddingTop: 40 }}>
         <div style={{ background: 'white', borderRadius: 24, padding: 40, border: '1px solid #E2E8F8', color: '#475569', lineHeight: 1.8 }}>
-          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>1. Agreement to Terms</h2>
           <p style={{ marginBottom: 24 }}>
-            By accessing or purchasing from the Sportika website, you agree to be bound by these Terms of Service and all applicable Indian consumer laws.
+            Welcome to Sportika ("we," "our," or "us"). By accessing, browsing, or purchasing products from our website, you acknowledge that you have read, understood, and agree to be bound by the following Terms and Conditions.
           </p>
 
-          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>2. Pricing & Product Accuracy</h2>
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>1. General &amp; Eligibility</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Age &amp; Supervision:</strong> By using this website, you confirm that you are at least 18 years old or accessing the website under the supervision of a parent or legal guardian.</li>
+            <li><strong>Right to Modify:</strong> We reserve the right to update, modify, or replace any part of these Terms and Conditions at any time without prior notice. Updated terms take effect immediately upon posting on the website.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>2. Products, Artwork &amp; Print Disclaimer</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Product Range:</strong> Sportika specializes in sports-themed and graphic-designed apparel, including T-shirts, hoodies, sweatshirts, caps, and related accessories, alongside custom printing services.</li>
+            <li><strong>Color &amp; Print Variations:</strong> Product images and digital mockups displayed on the website are for visual reference. Due to screen display calibrations and printing processes, slight variations in fabric shade, print placement, or ink tone may occur.</li>
+            <li><strong>Size Chart &amp; Measurements:</strong> Customers are advised to review the <Link to="/size-guide" style={{ color: '#1565C0', fontWeight: 700 }}>Size Chart</Link> carefully prior to placing an order. A minor tolerance of ±0.5 inches in garment measurements is standard in apparel production.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>3. Global Orders &amp; International Shipping</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Worldwide Availability:</strong> Sportika serves customers globally across international markets.</li>
+            <li><strong>Customs &amp; Import Duties:</strong> International orders may be subject to customs duties, import taxes, VAT, or local clearance fees depending on the destination country. Unless explicitly stated otherwise at checkout, these charges are the responsibility of the buyer.</li>
+            <li><strong>Delivery Estimates:</strong> Estimated delivery timelines are provided as a guide and may vary due to customs clearance, courier schedules, weather conditions, or regional transit disruptions.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>4. Custom Printing Terms</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Custom Orders:</strong> We offer custom printing services allowing customers to submit their own designs, logos, artwork, or text for printing on select apparel.</li>
+            <li><strong>Copyright &amp; Authorization Responsibility:</strong> By submitting custom files, you represent and warrant that you own the intellectual property rights or hold valid authorization to use the submitted artwork, logo, or text, and that it does not infringe any third-party copyright, trademark, sports team, or brand rights.</li>
+            <li><strong>Right to Refuse:</strong> Sportika reserves the right to decline or cancel any custom print request that is unlawful, offensive, defamatory, or infringes third-party intellectual property rights.</li>
+            <li><strong>Return Restriction on Custom Items:</strong> Because custom-printed apparel is produced specifically to your individual specifications, custom orders are non-returnable unless a manufacturing defect or print damage occurs.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>5. Pricing &amp; Payments</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Checkout Pricing:</strong> All product prices, applicable taxes, and shipping charges are clearly displayed prior to final checkout.</li>
+            <li><strong>Accepted Payment Methods:</strong> We accept a range of payment options including UPI, debit cards, credit cards, net banking, digital wallets, and other payment gateways enabled on our website.</li>
+            <li><strong>Order Confirmation:</strong> Orders are confirmed and queued for production/dispatch only upon successful payment authorization.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>6. Exchanges, Returns &amp; Damaged/Defective Items</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Size Exchange:</strong> If the ordered size does not fit properly, Sportika provides a size exchange within 7 days of delivery, subject to stock availability and provided the garment is unused, unwashed, unworn, and returned with original tags and packaging intact.</li>
+            <li><strong>Damaged or Print/Design Defects:</strong> If you receive an item with physical damage, misprinting, or a design/print defect, please notify us within 48 hours of delivery with clear photographs or an unboxing video so we can arrange a prompt replacement or exchange.</li>
+            <li><strong>Inspection Standards:</strong> All returned or exchanged merchandise undergoes quality inspection. Items showing signs of wear, washing, stains, odor, or customer-inflicted damage will not qualify for a standard exchange.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>7. Intellectual Property Rights</h2>
+          <ul style={{ paddingLeft: 22, marginBottom: 24 }}>
+            <li><strong>Ownership:</strong> All Sportika brand names, logos, original sports graphics, illustrations, typography, product photography, and website content are the exclusive property of Sportika or its licensors.</li>
+            <li><strong>Prohibited Use:</strong> Unauthorized copying, reproduction, redistribution, or commercial exploitation of Sportika designs or website assets without prior written consent is strictly prohibited.</li>
+          </ul>
+
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>8. Limitation of Liability</h2>
           <p style={{ marginBottom: 24 }}>
-            All prices are quoted in Indian Rupees (INR) and are inclusive of applicable GST taxes. We strive for complete accuracy in product representations, fabric specifications, and colors.
+            To the fullest extent permitted by applicable law, Sportika shall not be liable for any indirect, incidental, special, or consequential damages arising out of or related to the use of our website or products. Our total aggregate liability for any claim shall not exceed the purchase price paid for the specific product in question.
           </p>
 
-          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>3. Intellectual Property</h2>
-          <p style={{ marginBottom: 24 }}>
-            The Sportika name, logo, proprietary apparel designs, and website content are protected by trademark and copyright laws.
+          <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, color: '#0F172A', marginBottom: 12 }}>9. Governing Law &amp; Jurisdiction</h2>
+          <p style={{ marginBottom: 0 }}>
+            These Terms and Conditions are governed by and construed in accordance with the laws of India, without prejudice to mandatory consumer protection laws applicable in your jurisdiction. Any disputes arising hereunder shall be subject to the jurisdiction of the competent courts in Pune, Maharashtra, India.
           </p>
+
+          <PolicyContactTable />
         </div>
       </div>
     </div>
@@ -218,8 +306,22 @@ export function ContactPage() {
   const [sent, setSent] = useState(false);
   const [contactForm, setContactForm] = useState({ name: '', email: '', phone: '', subject: 'Order Inquiry', message: '' });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      const apiBase =
+        (import.meta as any).env?.VITE_API_URL ||
+        (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+          ? '/api'
+          : 'http://localhost:3001/api');
+      await fetch(`${apiBase}/support`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(contactForm),
+      });
+    } catch {
+      // keep friendly confirmation if offline
+    }
     setSent(true);
     addNotification('success', 'Your inquiry has been received! We will reply within 4 hours.');
   };

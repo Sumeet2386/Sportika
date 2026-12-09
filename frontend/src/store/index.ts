@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, Address, CartItem, Product, WishlistItem, Order, OrderStatus, Coupon } from '../types';
 import { MOCK_PRODUCTS, MOCK_ORDERS, MOCK_USER } from '../data/mockData';
-import { cartAPI, getToken } from '../api';
+import { authAPI, cartAPI, getToken } from '../api';
+import { supabase } from '../lib/supabase';
 
 // ── Auth Store ──
 interface AuthStore {
@@ -50,6 +51,9 @@ export const useAuthStore = create<AuthStore>()(
             : [...currentAddresses, newAddr];
           return { user: { ...state.user, addresses: updated } };
         });
+        if (getToken()) {
+          void authAPI.addAddress(addressData);
+        }
         return newAddr;
       },
       updateAddress: (id, updates) =>
@@ -67,7 +71,7 @@ export const useAuthStore = create<AuthStore>()(
           });
           return { user: { ...state.user, addresses: updated } };
         }),
-      deleteAddress: (id) =>
+      deleteAddress: (id) => {
         set((state) => {
           if (!state.user) return state;
           const filtered = (state.user.addresses || []).filter((a) => a.id !== id);
@@ -75,7 +79,11 @@ export const useAuthStore = create<AuthStore>()(
             filtered[0].isDefault = true;
           }
           return { user: { ...state.user, addresses: filtered } };
-        }),
+        });
+        if (getToken()) {
+          void authAPI.deleteAddress(id);
+        }
+      },
       setDefaultAddress: (id) =>
         set((state) => {
           if (!state.user) return state;
@@ -90,9 +98,64 @@ export const useAuthStore = create<AuthStore>()(
   )
 );
 
-// ── Product Store (Live E-Commerce Catalog) ──
+// ── Product Store (Live E-Commerce Catalog + Supabase Sync) ──
+const toDbProduct = (p: Product) => ({
+  id: p.id,
+  name: p.name,
+  slug: p.slug,
+  brand: p.brand,
+  description: p.description,
+  category: p.category,
+  subcategory: p.subcategory,
+  sport: p.sport,
+  images: p.images,
+  price: p.price,
+  original_price: p.originalPrice,
+  discount: p.discount,
+  sizes: p.sizes,
+  colors: p.colors,
+  rating: p.rating,
+  review_count: p.reviewCount,
+  stock: p.stock,
+  sold: p.sold,
+  tags: p.tags,
+  featured: p.featured,
+  new_arrival: p.newArrival,
+  bestseller: p.bestseller,
+  active: p.active,
+  created_at: p.createdAt,
+});
+
+const fromDbProduct = (row: any): Product => ({
+  id: row.id,
+  name: row.name,
+  slug: row.slug,
+  brand: row.brand || 'Sportika',
+  description: row.description || '',
+  category: row.category || 'men',
+  subcategory: row.subcategory || 'tshirts',
+  sport: row.sport || 'Training',
+  images: Array.isArray(row.images) ? row.images : [],
+  price: Number(row.price) || 0,
+  originalPrice: Number(row.original_price) || Number(row.price) || 0,
+  discount: Number(row.discount) || 0,
+  sizes: Array.isArray(row.sizes) ? row.sizes : [],
+  colors: Array.isArray(row.colors) ? row.colors : [],
+  rating: Number(row.rating) || 4.8,
+  reviewCount: Number(row.review_count) || 0,
+  stock: Number(row.stock) || 0,
+  sold: Number(row.sold) || 0,
+  tags: Array.isArray(row.tags) ? row.tags : [],
+  featured: Boolean(row.featured),
+  newArrival: Boolean(row.new_arrival),
+  bestseller: Boolean(row.bestseller),
+  active: row.active ?? true,
+  createdAt: row.created_at || new Date().toISOString(),
+});
+
 interface ProductStore {
   products: Product[];
+  fetchProducts: () => Promise<void>;
   addProduct: (product: Partial<Product>) => Product;
   updateProduct: (id: string, updates: Partial<Product>) => void;
   deleteProduct: (id: string) => void;
@@ -102,8 +165,25 @@ interface ProductStore {
 
 export const useProductStore = create<ProductStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       products: MOCK_PRODUCTS,
+      fetchProducts: async () => {
+        if (!supabase) return;
+        try {
+          const { data, error } = await supabase
+            .from('products')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (!error && data && data.length > 0) {
+            const dbProducts = data.map(fromDbProduct);
+            const dbIds = new Set(dbProducts.map((p) => p.id));
+            const merged = [...dbProducts, ...MOCK_PRODUCTS.filter((m) => !dbIds.has(m.id))];
+            set({ products: merged });
+          }
+        } catch (err) {
+          console.warn('Supabase fetchProducts error:', err);
+        }
+      },
       addProduct: (productData) => {
         const id = String(Date.now());
         const slug = (productData.name || 'product')
@@ -146,16 +226,30 @@ export const useProductStore = create<ProductStore>()(
         };
 
         set((state) => ({ products: [newProduct, ...state.products] }));
+        if (supabase) {
+          void supabase.from('products').upsert(toDbProduct(newProduct));
+        }
         return newProduct;
       },
-      updateProduct: (id, updates) =>
+      updateProduct: (id, updates) => {
         set((state) => ({
           products: state.products.map((p) => (p.id === id ? { ...p, ...updates } : p)),
-        })),
-      deleteProduct: (id) =>
+        }));
+        if (supabase) {
+          const updated = get().products.find((p) => p.id === id);
+          if (updated) {
+            void supabase.from('products').upsert(toDbProduct(updated));
+          }
+        }
+      },
+      deleteProduct: (id) => {
         set((state) => ({
           products: state.products.filter((p) => p.id !== id),
-        })),
+        }));
+        if (supabase) {
+          void supabase.from('products').delete().eq('id', id);
+        }
+      },
       decrementStock: (productId, quantity) =>
         set((state) => ({
           products: state.products.map((p) =>
