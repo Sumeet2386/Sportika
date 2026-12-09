@@ -178,7 +178,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Tab Content */}
-          <div style={{ background: 'white', borderRadius: 24, padding: 36, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
+          <div className="profile-tab-card" style={{ background: 'white', borderRadius: 24, padding: 36, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
             {/* 1. PERSONAL INFO */}
             {activeTab === 'profile' && (
               <form onSubmit={handleSaveProfile}>
@@ -257,7 +257,7 @@ export default function ProfilePage() {
                     <button className="btn btn-primary btn-sm" onClick={handleOpenAddAddress}>+ Add Address Now</button>
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 18 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 18 }}>
                     {addresses.map((addr) => (
                       <div
                         key={addr.id}

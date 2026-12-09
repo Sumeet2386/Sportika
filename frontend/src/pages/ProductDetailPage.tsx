@@ -373,7 +373,7 @@ export default function ProductDetailPage() {
             {activeTab === 'description' && (
               <div>
                 <p style={{ color: '#3D4A6B', lineHeight: 1.8, marginBottom: 20 }}>{product.description}</p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+                <div className="responsive-grid-2" style={{ gap: 16 }}>
                   {[
                     { label: 'Material', value: '88% Polyester, 12% Spandex' },
                     { label: 'Fit', value: 'Athletic / Performance Fit' },

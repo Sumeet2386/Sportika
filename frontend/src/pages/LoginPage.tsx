@@ -367,8 +367,6 @@ export default function LoginPage() {
 
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(320px, 400px) minmax(360px, 480px)',
           maxWidth: 920,
           width: '100%',
           background: '#FFFFFF',

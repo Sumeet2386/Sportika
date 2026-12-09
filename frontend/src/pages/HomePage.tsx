@@ -174,8 +174,8 @@ export default function HomePage() {
                 }} />
 
                 {/* Content */}
-                <div className="container" style={{ position: 'relative', zIndex: 2, minHeight: '88vh', display: 'flex', alignItems: 'center' }}>
-                  <div style={{ maxWidth: 680, padding: '80px 0' }}>
+                <div className="container hero-container" style={{ position: 'relative', zIndex: 2, minHeight: '88vh', display: 'flex', alignItems: 'center' }}>
+                  <div className="hero-content-box" style={{ maxWidth: 680, padding: '80px 0', width: '100%' }}>
                     {/* Headline */}
                     <h1 style={{
                       fontFamily: "'Barlow Condensed', sans-serif",
@@ -258,7 +258,7 @@ export default function HomePage() {
                 </div>
 
                 {/* Slide badge */}
-                <div style={{
+                <div className="hero-slide-badge" style={{
                   position: 'absolute', top: 36, right: 40, zIndex: 10,
                   background: s.badge.color, color: 'white',
                   fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.95rem',

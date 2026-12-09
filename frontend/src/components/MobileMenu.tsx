@@ -61,7 +61,7 @@ export default function MobileMenu() {
             <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.72rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#8B93B8', marginBottom: 12 }}>
               Shop by Category
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
               {[
                 { name: 'T-Shirts', to: '/products?sub=tshirts' },
                 { name: 'Shorts', to: '/products?sub=shorts' },
