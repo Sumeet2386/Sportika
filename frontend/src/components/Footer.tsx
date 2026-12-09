@@ -9,7 +9,7 @@ export default function Footer() {
       {/* Trust Badges */}
       <div style={{ borderBottom: '1px solid rgba(255,255,255,0.07)', paddingBottom: 48, marginBottom: 48 }}>
         <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 24, textAlign: 'center' }}>
+          <div className="responsive-grid-4" style={{ gap: 24, textAlign: 'center' }}>
             {[
               { icon: <Truck size={26} />, title: 'Free Shipping', desc: 'On all orders', color: '#22C55E' },
               { icon: <RefreshCw size={26} />, title: 'Easy Returns', desc: '7-day return policy', color: '#FF6B35' },

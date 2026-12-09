@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { detectCurrentAddress } from '../lib/geolocation';
 import { useCartStore, useAuthStore, useOrderStore, useProductStore, useUIStore, useCouponStore } from '../store';
-import { ApiError, paymentAPI } from '../api';
+import { ApiError, ordersAPI, paymentAPI } from '../api';
 import type { PriceBreakdown } from '../api';
 import { loadRazorpayCheckout } from '../lib/razorpayCheckout';
 import type { RazorpaySuccessResponse } from '../lib/razorpayCheckout';
@@ -207,12 +207,12 @@ export default function CheckoutPage() {
     }));
 
   // Records the order locally (Orders page / admin dashboard), updates stock and empties the cart.
-  const finalizeOrder = (online?: { pending: PendingPayment; orderNumber: string; razorpayPaymentId: string }) => {
-    const amounts = online?.pending.breakdown;
+  const finalizeOrder = (online?: { pending?: PendingPayment; orderNumber: string; razorpayPaymentId?: string }) => {
+    const amounts = online?.pending?.breakdown;
     const placed = createOrder({
       items: buildOrderItems(),
-      address: online?.pending.address ?? currentAddress,
-      paymentMethod: online?.pending.method ?? paymentMethod,
+      address: online?.pending?.address ?? currentAddress,
+      paymentMethod: online?.pending?.method ?? paymentMethod,
       subtotal: amounts?.subtotal ?? subtotal,
       discount: amounts?.discount ?? couponDiscount,
       shipping: amounts?.shipping ?? shipping,
@@ -221,7 +221,7 @@ export default function CheckoutPage() {
       couponCode: (amounts ? amounts.couponCode : couponCode) || undefined,
       userId: user?.id,
       orderNumber: online?.orderNumber,
-      razorpayOrderId: online?.pending.razorpayOrderId,
+      razorpayOrderId: online?.pending?.razorpayOrderId,
       razorpayPaymentId: online?.razorpayPaymentId,
     });
 
@@ -452,8 +452,19 @@ export default function CheckoutPage() {
     }
 
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1200));
-    finalizeOrder();
+    try {
+      const res = (await ordersAPI.create({
+        items: buildOrderItems(),
+        address: currentAddress,
+        paymentMethod: 'cod',
+        couponCode: couponCode || undefined,
+      })) as any;
+      const serverOrderNumber = res?.data?.order_number || res?.data?.orderNumber;
+      finalizeOrder(serverOrderNumber ? { orderNumber: serverOrderNumber } : undefined);
+    } catch (err: any) {
+      setLoading(false);
+      addNotification('error', err?.message || 'Could not place order. Please sign in and try again.');
+    }
   };
 
   // If order was successfully placed
@@ -838,7 +849,7 @@ export default function CheckoutPage() {
                 </div>
 
                 {/* Delivery & Payment verification */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 28 }}>
+                <div className="responsive-grid-2" style={{ gap: 16, marginBottom: 28 }}>
                   <div style={{ background: '#F8FAFC', borderRadius: 14, padding: 16, border: '1px solid #E2E8F8' }}>
                     <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.85rem', color: '#1565C0', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <MapPin size={14} /> Delivering To
@@ -1217,7 +1228,7 @@ export default function CheckoutPage() {
                   <span>{detectingLocation ? 'Detecting your location...' : 'Auto-Detect Current Location'}</span>
                 </button>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="responsive-grid-2" style={{ gap: 14 }}>
                   <div className="form-group">
                     <label className="form-label">Full Name *</label>
                     <input
@@ -1263,7 +1274,7 @@ export default function CheckoutPage() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                <div className="responsive-grid-3" style={{ gap: 12 }}>
                   <div className="form-group">
                     <label className="form-label">City *</label>
                     <input

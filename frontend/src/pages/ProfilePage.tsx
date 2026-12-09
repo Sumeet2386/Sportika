@@ -154,7 +154,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="container" style={{ paddingTop: 32 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 32 }}>
+        <div className="responsive-sidebar-layout" style={{ gap: 32 }}>
           {/* Sidebar */}
           <div style={{ background: 'white', borderRadius: 20, border: '1px solid #E2E8F8', overflow: 'hidden', height: 'fit-content', position: 'sticky', top: 88, boxShadow: '0 2px 12px rgba(27,31,59,0.03)' }}>
             {tabs.map((tab) => (
@@ -189,7 +189,7 @@ export default function ProfilePage() {
                   Manage your personal details for seamless checkout and invoices.
                 </p>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+                <div className="responsive-grid-2" style={{ gap: 20, marginBottom: 20 }}>
                   <div className="form-group">
                     <label className="form-label">Full Name</label>
                     <input
@@ -492,7 +492,7 @@ export default function ProfilePage() {
                   <span>{detectingLocation ? 'Detecting your location...' : 'Auto-Detect Current Location'}</span>
                 </button>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div className="responsive-grid-2" style={{ gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">Full Name *</label>
                     <input
@@ -538,7 +538,7 @@ export default function ProfilePage() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+                <div className="responsive-grid-3" style={{ gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">City *</label>
                     <input

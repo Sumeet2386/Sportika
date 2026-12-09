@@ -88,7 +88,7 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Product Layout */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, background: 'white', borderRadius: 24, padding: 32, boxShadow: '0 2px 12px rgba(21,101,192,0.08)', border: '1px solid #E2E8F8' }}>
+        <div className="responsive-product-layout" style={{ gap: 48, background: 'white', borderRadius: 24, padding: 32, boxShadow: '0 2px 12px rgba(21,101,192,0.08)', border: '1px solid #E2E8F8' }}>
           {/* Image Gallery */}
           <div style={{ display: 'flex', gap: 12 }}>
             {/* Thumbnails */}

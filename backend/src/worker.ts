@@ -170,17 +170,31 @@ async function sendResendOtp(env: Env, toEmail: string, otp: string, userName = 
   const from = env.RESEND_FROM || 'Sportika Official <noreply@sportika.in>';
   const adminEmail = env.ADMIN_EMAIL || 'rohanpawar4046@gmail.com';
   const title = type === 'reset_password' ? 'Reset Your Sportika Password' : 'Verify Your Sportika Account';
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from,
-      to: [toEmail],
-      reply_to: adminEmail,
-      subject: `🔐 ${otp} is your Sportika verification code`,
-      html: `<div style="font-family:sans-serif;padding:24px;background:#0F172A;color:#fff;border-radius:12px;"><h2>${title}</h2><p>Hello ${userName}, your 6-digit verification code is:</p><h1 style="letter-spacing:8px;color:#FF6B35;">${otp}</h1><p>Valid for 10 minutes.</p></div>`,
-    }),
-  }).catch(() => {});
+  const subject = type === 'reset_password'
+    ? `🔐 ${otp} is your Sportika password reset code`
+    : `🔐 ${otp} is your Sportika verification code`;
+  const intro = type === 'reset_password'
+    ? 'We received a request to reset your Sportika password. Enter this 6-digit verification code to set a new password:'
+    : 'Your 6-digit verification code is:';
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from,
+        to: [toEmail],
+        reply_to: adminEmail,
+        subject,
+        html: `<div style="font-family:sans-serif;padding:24px;background:#0F172A;color:#fff;border-radius:12px;"><h2>${title}</h2><p>Hello ${escapeHtml(userName)}, ${intro}</p><h1 style="letter-spacing:8px;color:#FF6B35;">${escapeHtml(otp)}</h1><p>Valid for 10 minutes. If you did not request this, you can safely ignore this email.</p></div>`,
+      }),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      console.error('Resend OTP failed:', res.status, txt);
+    }
+  } catch (err) {
+    console.error('Resend OTP error:', err);
+  }
 }
 
 function escapeHtml(s: unknown): string {
@@ -255,6 +269,11 @@ async function sendOrderInvoiceEmail(
           <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:800;margin-top:10px;color:#0F172A;"><span>Total:</span><span>₹${params.total.toLocaleString('en-IN')}</span></div>
         </div>
         ${addrText ? `<div style="margin-top:22px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:13px;color:#475569;"><strong>Delivery Address:</strong><br>${addrText}</div>` : ''}
+        <div style="margin-top:22px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;text-align:center;">
+          <div style="font-size:13px;font-weight:700;color:#0F172A;margin-bottom:4px;">Track Your Shipment</div>
+          <div style="font-size:12px;color:#64748B;margin-bottom:12px;">Tracking ID: <strong>${escapeHtml(params.orderNumber)}</strong> · Status: Order Placed</div>
+          <a href="https://sportika.in/orders" style="display:inline-block;background:#FF6B35;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:10px 22px;border-radius:8px;">Track Shipment</a>
+        </div>
         <p style="margin-top:24px;font-size:12px;color:#64748B;">Need help? Visit <a href="https://sportika.in/support">sportika.in/support</a> or reply to this email.</p>
       </div>
     </div>
@@ -268,10 +287,17 @@ async function sendOrderInvoiceEmail(
       to: [params.toEmail],
       bcc: [adminEmail],
       reply_to: adminEmail,
-      subject: `Sportika Invoice #${params.orderNumber} — ₹${params.total.toLocaleString('en-IN')}`,
+      subject: `Sportika Invoice & Tracking #${params.orderNumber} — ₹${params.total.toLocaleString('en-IN')}`,
       html,
     }),
-  }).catch(() => {});
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        console.error('Resend invoice email failed:', res.status, txt);
+      }
+    })
+    .catch((err) => console.error('Resend invoice email error:', err));
   if (ctx) ctx.waitUntil(req);
 }
 
@@ -539,6 +565,50 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     const addresses = await getAddresses(env.DB, user.id);
     const tokens = await makeTokens(user);
     return json({ success: true, message: 'Email successfully verified!', data: { user: { ...user, addresses }, ...tokens } });
+  }
+
+  if (method === 'POST' && path === '/api/auth/forgot-password') {
+    const { email } = await body();
+    if (!email || !String(email).includes('@')) return errJson('Valid email is required', 400);
+    const cleanEmail = String(email).toLowerCase().trim();
+    const user = await env.DB.prepare('SELECT id, name, email FROM users WHERE email = ?').bind(cleanEmail).first<any>();
+    if (!user) return errJson('No account found with this email address. Please register.', 404);
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    await env.DB.prepare('INSERT OR REPLACE INTO otps (email, code, expires_at) VALUES (?, ?, ?)').bind(cleanEmail, code, Date.now() + 600000).run();
+    await sendResendOtp(env, cleanEmail, code, user.name || cleanEmail.split('@')[0], 'reset_password');
+    return json({ success: true, message: `A 6-digit password reset code has been sent to ${cleanEmail}` });
+  }
+
+  if (method === 'POST' && path === '/api/auth/reset-password') {
+    const { email, code, newPassword } = await body();
+    if (!email || !code || !newPassword || String(newPassword).length < 6) {
+      return errJson('Valid email, 6-digit reset code, and new password (6+ chars) are required', 400);
+    }
+    const cleanEmail = String(email).toLowerCase().trim();
+    const stored = await env.DB.prepare('SELECT * FROM otps WHERE email = ?').bind(cleanEmail).first<any>();
+    if (!stored) return errJson('Reset code expired or not requested. Please request a new code.', 400);
+    if (Date.now() > Number(stored.expires_at)) {
+      await env.DB.prepare('DELETE FROM otps WHERE email = ?').bind(cleanEmail).run();
+      return errJson('Reset code has expired. Please request a new code.', 400);
+    }
+    if (stored.code !== String(code).trim()) {
+      return errJson('Invalid verification code. Please check and try again.', 400);
+    }
+    const user = await env.DB.prepare('SELECT id, name, email, phone, avatar, role FROM users WHERE email = ?').bind(cleanEmail).first<any>();
+    if (!user) return errJson('User not found', 404);
+
+    const pwHash = await hashPassword(String(newPassword));
+    await env.DB.prepare('UPDATE users SET password_hash = ?, email_verified = 1, updated_at = ? WHERE email = ?')
+      .bind(pwHash, new Date().toISOString(), cleanEmail).run();
+    await env.DB.prepare('DELETE FROM otps WHERE email = ?').bind(cleanEmail).run();
+
+    const addresses = await getAddresses(env.DB, user.id);
+    const tokens = await makeTokens(user);
+    return json({
+      success: true,
+      message: 'Password reset successful! Logging you in...',
+      data: { user: { ...user, addresses, email_verified: 1 }, ...tokens },
+    });
   }
 
   if (method === 'GET' && (path === '/api/auth/me' || path === '/api/users/profile')) {

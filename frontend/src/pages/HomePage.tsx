@@ -503,7 +503,7 @@ export default function HomePage() {
             <p className="section-subtitle">Trusted by 50,000+ athletes across India</p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
+          <div className="responsive-grid-3" style={{ gap: 20 }}>
             {[
               { name: 'Arjun Sharma', role: 'Marathon Runner, Mumbai', avatar: 'https://randomuser.me/api/portraits/men/32.jpg', rating: 5, sport: '🏃', text: 'The Pro Runner T-Shirt is incredible. Wore it for my first marathon — 42km and still felt fresh. The moisture-wicking fabric is next level!' },
               { name: 'Priya Nair', role: 'CrossFit Athlete, Bangalore', avatar: 'https://randomuser.me/api/portraits/women/44.jpg', rating: 5, sport: '💪', text: "Sportika's Power Leggings are a game-changer. High waist, perfect flex during WODs, and they still look brand new after 6 months of daily use." },

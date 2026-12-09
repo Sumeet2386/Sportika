@@ -30,6 +30,7 @@ export default function LoginPage() {
   const [otpStep, setOtpStep] = useState<1 | 2>(1);
   const [otpCode, setOtpCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPass, setShowNewPass] = useState(false);
   const [previewOtp, setPreviewOtp] = useState('');
   const [countdown, setCountdown] = useState(0);
@@ -233,8 +234,10 @@ export default function LoginPage() {
       const res = (await authAPI.forgotPassword(otpEmail.trim().toLowerCase())) as any;
       if (res.success) {
         setOtpStep(2);
-        setPreviewOtp(res.code || '');
-        setOtpCode(res.code || '');
+        setPreviewOtp('');
+        setOtpCode('');
+        setNewPassword('');
+        setConfirmNewPassword('');
         setSuccessMsg(res.message || 'Reset code sent to your email.');
         startTimer(30);
       } else {
@@ -257,6 +260,10 @@ export default function LoginPage() {
     }
     if (!newPassword || newPassword.length < 6) {
       setError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError('Passwords do not match. Please re-enter.');
       return;
     }
     setLoading(true);
@@ -287,15 +294,25 @@ export default function LoginPage() {
     if (countdown > 0) return;
     setError('');
     try {
-      const res = (await authAPI.sendOtp(otpEmail.trim().toLowerCase())) as any;
-      if (res.success) {
-        setPreviewOtp(res.code || '');
-        setOtpCode(res.code || '');
-        setSuccessMsg('A new verification code has been sent!');
-        startTimer(30);
+      if (activeTab === 'forgot_password') {
+        const res = (await authAPI.forgotPassword(otpEmail.trim().toLowerCase())) as any;
+        if (res.success) {
+          setPreviewOtp('');
+          setOtpCode('');
+          setSuccessMsg('A new password reset code has been sent to your email!');
+          startTimer(30);
+        }
+      } else {
+        const res = (await authAPI.sendOtp(otpEmail.trim().toLowerCase())) as any;
+        if (res.success) {
+          setPreviewOtp(res.code || '');
+          setOtpCode(res.code || '');
+          setSuccessMsg('A new verification code has been sent!');
+          startTimer(30);
+        }
       }
-    } catch {
-      setError('Failed to resend code.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to resend code.');
     }
   };
 
@@ -1193,6 +1210,25 @@ export default function LoginPage() {
                       >
                         {showNewPass ? <EyeOff size={17} /> : <Eye size={17} />}
                       </button>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" style={{ fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
+                      Confirm New Password
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Lock size={17} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                      <input
+                        type={showNewPass ? 'text' : 'password'}
+                        className="form-input"
+                        placeholder="Re-enter new password"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        style={{ paddingLeft: 42, borderRadius: 12, height: 46 }}
+                        required
+                        minLength={6}
+                      />
                     </div>
                   </div>
 

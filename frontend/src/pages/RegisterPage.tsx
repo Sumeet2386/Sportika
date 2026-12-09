@@ -148,8 +148,8 @@ export default function RegisterPage() {
         background: 'radial-gradient(circle, rgba(255, 107, 53, 0.15) 0%, rgba(255, 107, 53, 0) 70%)',
         filter: 'blur(40px)', pointerEvents: 'none',
       }} />
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) minmax(360px, 480px)', maxWidth: 920, width: '100%',
+      <div className="auth-container-grid" style={{
+        maxWidth: 920, width: '100%',
         background: 'white', borderRadius: 24, overflow: 'hidden',
         boxShadow: '0 30px 90px rgba(0,0,0,0.5)', position: 'relative', zIndex: 1,
       }}>

@@ -2275,3 +2275,109 @@ input, textarea, select { font-family: inherit; }
   gap: 12px;
 }
 
+/* ── Global Responsive Layout Helpers (Mobile / Tablet / Desktop) ── */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.responsive-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.responsive-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.responsive-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.responsive-sidebar-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+}
+.responsive-support-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+}
+.responsive-product-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.auth-container-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) minmax(360px, 480px);
+}
+
+@media (max-width: 960px) {
+  .responsive-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .responsive-product-layout {
+    grid-template-columns: 1fr;
+    gap: 28px !important;
+  }
+  .responsive-sidebar-layout {
+    grid-template-columns: 1fr;
+    gap: 20px !important;
+  }
+  .responsive-sidebar-layout > :first-child {
+    position: static !important;
+  }
+  .responsive-support-layout {
+    grid-template-columns: 1fr;
+    gap: 24px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .responsive-grid-2,
+  .responsive-grid-3,
+  .auth-container-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .responsive-product-layout {
+    padding: 18px !important;
+    border-radius: 18px !important;
+  }
+  .responsive-product-layout > :first-child {
+    flex-direction: column-reverse;
+  }
+  .product-thumbnails {
+    flex-direction: row !important;
+    overflow-x: auto;
+  }
+  .modal-overlay {
+    padding: 12px;
+  }
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 16px 18px;
+  }
+  .data-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-layout {
+    flex-direction: column;
+  }
+  .admin-sidebar {
+    position: static;
+    height: auto;
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .responsive-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px !important;
+  }
+  .why-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+

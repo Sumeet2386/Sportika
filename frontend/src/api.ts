@@ -470,7 +470,9 @@ export const authAPI = {
         body: JSON.stringify({ email: cleanEmail }),
       });
       if (res && res.success) return res;
-    } catch (_) {}
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+    }
 
     const users = getStoredUsers();
     const user = users.find((u) => u.email === cleanEmail);
@@ -495,7 +497,9 @@ export const authAPI = {
         body: JSON.stringify({ email: cleanEmail, code: data.code, newPassword: data.newPassword }),
       });
       if (res && res.success) return res;
-    } catch (_) {}
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+    }
 
     const storedCode = sessionStorage.getItem(`reset_otp_${cleanEmail}`) || sessionStorage.getItem(`otp_${cleanEmail}`);
     if (storedCode && storedCode !== data.code.trim()) {

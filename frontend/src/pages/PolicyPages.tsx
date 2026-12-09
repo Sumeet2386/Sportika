@@ -336,7 +336,7 @@ export function ContactPage() {
       </div>
 
       <div className="container" style={{ maxWidth: 1000, paddingTop: 40 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 32 }}>
+        <div className="responsive-support-layout" style={{ gap: 32 }}>
           {/* Contact Details */}
           <div>
             <div style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', marginBottom: 24, boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
@@ -394,7 +394,7 @@ export function ContactPage() {
             ) : (
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem', marginBottom: 4 }}>Send Us a Message</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="responsive-grid-2" style={{ gap: 14 }}>
                   <div className="form-group">
                     <label className="form-label">Your Name *</label>
                     <input
@@ -417,7 +417,7 @@ export function ContactPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="responsive-grid-2" style={{ gap: 14 }}>
                   <div className="form-group">
                     <label className="form-label">Mobile Number</label>
                     <input

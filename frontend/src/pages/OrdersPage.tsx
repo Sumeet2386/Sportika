@@ -127,7 +127,7 @@ function OrderCard({
           )}
 
           {/* Delivery & Payment details */}
-          <div style={{ padding: '24px 28px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+          <div className="responsive-grid-2" style={{ padding: '24px 28px', gap: 24 }}>
             <div>
               <h4 style={{ fontFamily: 'Outfit', fontWeight: 800, marginBottom: 8, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <MapPin size={16} color="#1565C0" /> Delivery Address
@@ -314,7 +314,7 @@ export default function OrdersPage() {
 
             <div className="modal-body">
               {/* Addresses */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, paddingBottom: 20, borderBottom: '1px solid #E2E8F8', marginBottom: 20 }}>
+              <div className="responsive-grid-2" style={{ gap: 20, paddingBottom: 20, borderBottom: '1px solid #E2E8F8', marginBottom: 20 }}>
                 <div>
                   <div style={{ fontFamily: 'Outfit', fontWeight: 900, color: '#1565C0', fontSize: '1.1rem' }}>SPORTIKA GLOBAL</div>
                   <div style={{ fontSize: '0.8rem', color: '#64748B', lineHeight: 1.6, marginTop: 4 }}>

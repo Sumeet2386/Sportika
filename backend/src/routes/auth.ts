@@ -232,14 +232,13 @@ router.post('/forgot-password',
       const code = generateOtp(cleanEmail);
       console.log(`🔐 [Password Reset OTP for ${cleanEmail}]: ${code}`);
 
-      sendOtpEmail({ toEmail: cleanEmail, userName: user.name, otp: code, type: 'reset_password' }).catch(err => {
+      await sendOtpEmail({ toEmail: cleanEmail, userName: user.name, otp: code, type: 'reset_password' }).catch(err => {
         console.error('Error sending reset password email:', err);
       });
 
       return res.json({
         success: true,
         message: `A 6-digit password reset code has been sent to ${cleanEmail}`,
-        code, // Provided for instant testing preview
       });
     } catch (err: any) {
       console.error('Forgot password error:', err);

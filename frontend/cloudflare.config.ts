@@ -6,7 +6,7 @@ export default defineConfig({
     name: "sportika",
     compatibilityDate: "2026-09-21",
     entrypoint: "../backend/src/worker.ts",
-    domains: ["sportika.in"],
+    domains: ["sportika.in", "www.sportika.in"],
     observability: {
       enabled: true,
     },
@@ -23,7 +23,7 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: bindings.text("796302541092-v696gqbs584o3mn0ji930unu9fptn01c.apps.googleusercontent.com"),
       ADMIN_EMAIL: bindings.text("rohanpawar4046@gmail.com"),
       RESEND_FROM: bindings.text("Sportika Official <noreply@sportika.in>"),
-      MAINTENANCE_MODE: bindings.text("true"),
+      MAINTENANCE_MODE: bindings.text("false"),
     },
   },
 });
