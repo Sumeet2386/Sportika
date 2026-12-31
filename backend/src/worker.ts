@@ -1212,7 +1212,6 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       headers: {
         'Content-Type': row.content_type,
         'Cache-Control': 'public, max-age=31536000, immutable',
-        ...corsHeaders(req, env),
       },
     });
   }
