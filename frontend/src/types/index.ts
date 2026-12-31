@@ -63,6 +63,7 @@ export interface ProductColor {
   name: string;
   hex: string;
   stock: number;
+  image?: string;
 }
 
 export interface CartItem {

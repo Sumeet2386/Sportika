@@ -100,6 +100,7 @@ export default function CheckoutPage() {
   // Stores
   const { items, getSubtotal, couponCode, couponDiscount, clearCart, applyCoupon, removeCoupon } = useCartStore();
   const availableCoupons = useCouponStore((state) => state.coupons);
+  const fetchCoupons = useCouponStore((state) => state.fetchCoupons);
   const { user, addAddress } = useAuthStore();
   const { createOrder } = useOrderStore();
   const { decrementStock } = useProductStore();
@@ -111,6 +112,7 @@ export default function CheckoutPage() {
   const [checkoutCouponSuccess, setCheckoutCouponSuccess] = useState('');
 
   useEffect(() => {
+    void fetchCoupons();
     let cancelled = false;
     paymentAPI.getConfig().then((config) => {
       if (cancelled) return;
@@ -613,8 +615,8 @@ export default function CheckoutPage() {
           <div>
             {/* ─── STEP 1: ADDRESS ─── */}
             {step === 1 && (
-              <div style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+              <div className="checkout-card" style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
                   <div>
                     <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.35rem', display: 'flex', alignItems: 'center', gap: 10 }}>
                       <MapPin size={22} color="#1565C0" /> 1. Select Delivery Address
@@ -702,7 +704,7 @@ export default function CheckoutPage() {
 
             {/* ─── STEP 2: PAYMENT ─── */}
             {step === 2 && (
-              <div style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
+              <div className="checkout-card" style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
                 <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.35rem', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 10 }}>
                   <CreditCard size={22} color="#1565C0" /> 2. Choose Payment Method
                 </h2>
@@ -809,7 +811,7 @@ export default function CheckoutPage() {
 
             {/* ─── STEP 3: REVIEW & PLACE ─── */}
             {step === 3 && (
-              <div style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
+              <div className="checkout-card" style={{ background: 'white', borderRadius: 24, padding: 32, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
                 <h2 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.35rem', marginBottom: 20 }}>
                   3. Review Order & Place
                 </h2>
@@ -931,7 +933,7 @@ export default function CheckoutPage() {
                 </label>
 
                 {/* Place Order CTA */}
-                <div style={{ display: 'flex', gap: 12 }}>
+                <div className="checkout-cta-row" style={{ display: 'flex', gap: 12 }}>
                   <button className="btn btn-ghost" onClick={() => setStep(2)}>
                     <ArrowLeft size={16} /> Back
                   </button>
@@ -974,7 +976,7 @@ export default function CheckoutPage() {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, color: '#64748B', fontSize: '0.775rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', textAlign: 'center', gap: 8, marginTop: 16, color: '#64748B', fontSize: '0.775rem' }}>
                   <Shield size={14} color="#16A34A" /> 100% Purchase Protection · 7-Day Easy Returns
                 </div>
               </div>
@@ -983,17 +985,17 @@ export default function CheckoutPage() {
 
           {/* Right Summary Card */}
           <div style={{ position: 'sticky', top: 88 }}>
-            <div style={{ background: 'white', borderRadius: 24, padding: 26, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
+            <div className="checkout-card" style={{ background: 'white', borderRadius: 24, padding: 26, border: '1px solid #E2E8F8', boxShadow: '0 2px 14px rgba(27,31,59,0.03)' }}>
               <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.15rem', marginBottom: 18 }}>Order Summary</h3>
 
               {/* Items List preview */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
                 {items.map((item) => (
-                  <div key={`${item.productId}-${item.size}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.825rem', color: '#475569' }}>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>
+                  <div key={`${item.productId}-${item.size}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: '0.825rem', color: '#475569' }}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 }}>
                       {item.product.name} ({item.size}) × {item.quantity}
                     </span>
-                    <strong style={{ color: '#0F172A' }}>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
+                    <strong style={{ color: '#0F172A', flexShrink: 0 }}>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
                   </div>
                 ))}
               </div>
@@ -1002,7 +1004,7 @@ export default function CheckoutPage() {
               <div style={{ borderTop: '1px solid #E2E8F8', paddingTop: 14, marginBottom: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span style={{ fontSize: '0.825rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Tag size={14} color="#1565C0" /> Promo & Admin Coupons
+                    <Tag size={14} color="#1565C0" /> Promo Code
                   </span>
                   {couponCode && (
                     <button
@@ -1055,6 +1057,7 @@ export default function CheckoutPage() {
                       }}
                       style={{
                         flex: 1,
+                        minWidth: 0,
                         padding: '8px 12px',
                         borderRadius: 10,
                         border: checkoutCouponError ? '1px solid #EF4444' : '1px solid #CBD5E1',
@@ -1092,48 +1095,6 @@ export default function CheckoutPage() {
                 {checkoutCouponSuccess && !couponCode && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#16A34A', fontSize: '0.75rem', marginTop: 6, fontWeight: 500 }}>
                     <Check size={13} /> {checkoutCouponSuccess}
-                  </div>
-                )}
-
-                {/* Available Admin Coupons Pills */}
-                {availableCoupons.filter((c) => c.active).length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, marginBottom: 6 }}>
-                      Admin Coupons (click to apply):
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {availableCoupons
-                        .filter((c) => c.active)
-                        .map((c) => {
-                          const isApplied = couponCode === c.code;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => handleApplyCheckoutCoupon(c.code)}
-                              style={{
-                                padding: '4px 8px',
-                                borderRadius: 6,
-                                border: isApplied ? '1px solid #16A34A' : '1px dashed #94A3B8',
-                                background: isApplied ? '#F0FDF4' : '#F8FAFC',
-                                color: isApplied ? '#16A34A' : '#334155',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 4
-                              }}
-                              title={c.type === 'percentage' ? `${c.value}% OFF (min ₹${c.minOrder})` : `₹${c.value} OFF (min ₹${c.minOrder})`}
-                            >
-                              <span>{c.code}</span>
-                              <span style={{ color: '#0284C7', fontWeight: 600, fontSize: '0.68rem' }}>
-                                ({c.type === 'percentage' ? `${c.value}% OFF` : `₹${c.value} OFF`})
-                              </span>
-                            </button>
-                          );
-                        })}
-                    </div>
                   </div>
                 )}
               </div>

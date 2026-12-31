@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Trash2, ShoppingBag, ArrowRight, Tag, X, ShieldCheck,
@@ -23,7 +23,12 @@ export default function CartPage() {
   const { isAuthenticated } = useAuthStore();
   const allProducts = useProductStore((state) => state.products);
   const availableCoupons = useCouponStore((state) => state.coupons);
+  const fetchCoupons = useCouponStore((state) => state.fetchCoupons);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    void fetchCoupons();
+  }, [fetchCoupons]);
 
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');

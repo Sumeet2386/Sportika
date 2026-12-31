@@ -48,7 +48,7 @@ export default function Footer() {
                 <Mail size={13} /> <span>support@sportika.in</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(255,255,255,0.5)' }}>
-                <Phone size={13} /> <span>+91 1800-SPORTIKA</span>
+                <Phone size={13} /> <span>+91 8975494046</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(255,255,255,0.5)' }}>
                 <MapPin size={13} /> <span>Pune, Maharashtra, India</span>

@@ -6,11 +6,13 @@ import type { Product } from '../types';
 
 interface ProductCardProps {
   product: Product;
+  activeColorFilter?: string;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, activeColorFilter }: ProductCardProps) {
   const [hovered, setHovered] = useState(false);
   const [imgIdx, setImgIdx] = useState(0);
+  const [previewColorImage, setPreviewColorImage] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const { addItem } = useCartStore();
@@ -43,13 +45,18 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
   };
 
+  const matchedFilterColor = activeColorFilter
+    ? product.colors.find((c) => c.name.toLowerCase().includes(activeColorFilter.toLowerCase()) && c.image)
+    : undefined;
+  const displayImage = previewColorImage || matchedFilterColor?.image || product.images[imgIdx] || product.images[0];
+
   const stars = Math.round(product.rating);
 
   return (
     <Link
       to={`/products/${product.slug}`}
       className="product-card"
-      onMouseEnter={() => { setHovered(true); if (product.images[1]) setImgIdx(1); }}
+      onMouseEnter={() => { setHovered(true); if (!previewColorImage && !matchedFilterColor && product.images[1]) setImgIdx(1); }}
       onMouseLeave={() => { setHovered(false); setImgIdx(0); }}
       style={{ display: 'block', textDecoration: 'none' }}
       aria-label={product.name}
@@ -57,7 +64,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       {/* Image */}
       <div className="product-card-img" style={{ position: 'relative' }}>
         <img
-          src={product.images[imgIdx] || product.images[0]}
+          src={displayImage}
           alt={product.name}
           loading="lazy"
           style={{ transition: 'all 0.5s cubic-bezier(0.16,1,0.3,1)' }}
@@ -147,7 +154,24 @@ export default function ProductCard({ product }: ProductCardProps) {
         {product.colors.length > 0 && (
           <div className="product-card-colors">
             {product.colors.slice(0, 4).map(c => (
-              <div key={c.hex} className="color-dot" style={{ background: c.hex }} title={c.name} />
+              <div
+                key={`${c.name}-${c.hex}`}
+                className="color-dot"
+                style={{
+                  background: c.hex,
+                  opacity: c.stock === 0 ? 0.3 : 1,
+                  outline: previewColorImage && previewColorImage === c.image ? '2px solid #1565C0' : undefined,
+                  outlineOffset: 1,
+                }}
+                title={`${c.name} (${c.stock} in stock)`}
+                onClick={(e) => {
+                  if (c.image) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setPreviewColorImage((prev) => (prev === c.image ? null : c.image!));
+                  }
+                }}
+              />
             ))}
             {product.colors.length > 4 && (
               <span style={{ fontSize: '0.7rem', color: '#8B93B8', lineHeight: '15px' }}>+{product.colors.length - 4}</span>

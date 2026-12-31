@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Package, ChevronDown, ChevronUp, MapPin, CreditCard,
@@ -190,10 +190,14 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState<'all' | 'active' | 'delivered' | 'cancelled'>('all');
   const [selectedInvoice, setSelectedInvoice] = useState<Order | null>(null);
 
-  const { orders, cancelOrder } = useOrderStore();
+  const { orders, cancelOrder, fetchOrders } = useOrderStore();
   const { addItem, openCart } = useCartStore();
   const { addNotification } = useUIStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    void fetchOrders(false);
+  }, [fetchOrders]);
 
   const filteredOrders = orders.filter((o) => {
     if (filter === 'active') return ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery'].includes(o.status);
@@ -320,7 +324,6 @@ export default function OrdersPage() {
                   <div style={{ fontSize: '0.8rem', color: '#64748B', lineHeight: 1.6, marginTop: 4 }}>
                     Plot 42, Sportika Logistics Park<br />
                     Pune, Maharashtra 411001, India<br />
-                    GSTIN: 27ABCDE1234F1Z5<br />
                     support@sportika.in
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
   Search, SlidersHorizontal, ChevronRight, X, LayoutGrid, Grid3X3,
@@ -36,7 +36,33 @@ export default function ProductsPage() {
   const sub = searchParams.get('sub') || '';
   const filter = searchParams.get('filter') || '';
 
+  useEffect(() => {
+    setSearch(searchParams.get('search') || '');
+    setOnlySale(searchParams.get('filter') === 'sale');
+    const urlSort = searchParams.get('sort') as SortOption;
+    if (urlSort) setSort(urlSort);
+  }, [searchParams]);
+
   const allProducts = useProductStore((state) => state.products);
+
+  const availableColors = useMemo(() => {
+    const map = new Map<string, string>(COLORS.map((c) => [c.name.toLowerCase(), c.hex]));
+    allProducts.forEach((p) => {
+      p.colors.forEach((pc) => {
+        const key = pc.name.toLowerCase();
+        if (!map.has(key)) map.set(key, pc.hex);
+      });
+    });
+    const list = [...COLORS];
+    allProducts.forEach((p) => {
+      p.colors.forEach((pc) => {
+        if (!list.some((c) => c.name.toLowerCase() === pc.name.toLowerCase())) {
+          list.push({ name: pc.name, hex: pc.hex });
+        }
+      });
+    });
+    return list;
+  }, [allProducts]);
 
   // Filter + Sort products
   const products = useMemo(() => {
@@ -67,10 +93,12 @@ export default function ProductsPage() {
       );
     }
 
-    // Colors
+    // Colors (only match products where the selected color is in stock)
     if (selectedColors.length) {
       result = result.filter((p) =>
-        selectedColors.some((c) => p.colors.some((pc) => pc.name.toLowerCase().includes(c.toLowerCase())))
+        selectedColors.some((c) =>
+          p.colors.some((pc) => pc.name.toLowerCase().includes(c.toLowerCase()) && pc.stock > 0)
+        )
       );
     }
 
@@ -91,7 +119,7 @@ export default function ProductsPage() {
     }
 
     return result;
-  }, [category, sub, filter, search, selectedSizes, selectedColors, priceRange, onlyInStock, onlySale, sort]);
+  }, [allProducts, category, sub, filter, search, selectedSizes, selectedColors, priceRange, onlyInStock, onlySale, sort]);
 
   const toggleSize = (size: string) =>
     setSelectedSizes((prev) => prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]);
@@ -151,19 +179,6 @@ export default function ProductsPage() {
               }}>
                 {pageTitle}
               </h1>
-            </div>
-
-            <div style={{
-              background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12,
-              padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 8
-            }}>
-              <span style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '1.25rem', color: 'white' }}>
-                {products.length}
-              </span>
-              <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Products Available
-              </span>
             </div>
           </div>
         </div>
@@ -423,7 +438,7 @@ export default function ProductsPage() {
               <div className="filter-section">
                 <div className="filter-title">Color Palette</div>
                 <div className="color-swatch-grid">
-                  {COLORS.map((c) => {
+                  {availableColors.map((c) => {
                     const isSelected = selectedColors.includes(c.name);
                     return (
                       <div
@@ -517,7 +532,7 @@ export default function ProductsPage() {
             ) : (
               <div className={`products-grid ${gridCols === '4' ? 'grid-4' : 'grid-3'}`}>
                 {products.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} activeColorFilter={selectedColors[0]} />
                 ))}
               </div>
             )}

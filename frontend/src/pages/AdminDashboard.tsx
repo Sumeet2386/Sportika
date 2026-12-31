@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Package, ShoppingBag, Users, Tag, Settings,
@@ -7,7 +7,7 @@ import {
   ArrowUpRight, ArrowDownRight, Menu, X, Check, AlertTriangle, Printer, ExternalLink, Upload, Loader2
 } from 'lucide-react';
 import { useAuthStore, useProductStore, useOrderStore, useCouponStore, useUIStore } from '../store';
-import { supabase } from '../lib/supabase';
+import { productsAPI, settingsAPI } from '../api';
 import type { Product, Order, OrderStatus, Coupon } from '../types';
 
 type AdminTab = 'dashboard' | 'products' | 'orders' | 'customers' | 'coupons' | 'settings';
@@ -21,8 +21,26 @@ export default function AdminDashboard() {
   // Stores
   const { logout, user } = useAuthStore();
   const { products, addProduct, updateProduct, deleteProduct } = useProductStore();
-  const { orders, updateOrderStatus } = useOrderStore();
-  const { coupons, addCoupon, deleteCoupon, toggleCoupon } = useCouponStore();
+  const { orders, updateOrderStatus, fetchOrders } = useOrderStore();
+  const { coupons, addCoupon, deleteCoupon, toggleCoupon, fetchCoupons } = useCouponStore();
+  const [storeSettings, setStoreSettings] = useState({
+    email: 'support@sportika.in',
+    phone: '+91 8975494046',
+    gstin: '',
+    freeShippingMin: '999',
+    hub: 'Plot 42, Sportika Logistics Park, Pune 411001',
+  });
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  useEffect(() => {
+    void fetchOrders(true);
+    void fetchCoupons();
+    settingsAPI.get().then((res: any) => {
+      if (res?.success && res.data && Object.keys(res.data).length > 0) {
+        setStoreSettings((prev) => ({ ...prev, ...res.data }));
+      }
+    }).catch(() => {});
+  }, [fetchOrders, fetchCoupons]);
   const { addNotification } = useUIStore();
   const navigate = useNavigate();
 
@@ -32,6 +50,21 @@ export default function AdminDashboard() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
+
+  const PRESET_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
+  const PRESET_COLORS = [
+    { name: 'Black', hex: '#111111' },
+    { name: 'White', hex: '#F5F5F5' },
+    { name: 'Navy Blue', hex: '#1B2A4A' },
+    { name: 'Royal Blue', hex: '#1565C0' },
+    { name: 'Red', hex: '#DC2626' },
+    { name: 'Green', hex: '#16A34A' },
+    { name: 'Orange', hex: '#FF6B35' },
+    { name: 'Grey', hex: '#607D8B' },
+    { name: 'Purple', hex: '#6A1B9A' },
+  ];
+  const [customSizeInput, setCustomSizeInput] = useState('');
+  const [uploadingColorIdx, setUploadingColorIdx] = useState<number | null>(null);
 
   // Form states
   const [productForm, setProductForm] = useState({
@@ -43,6 +76,11 @@ export default function AdminDashboard() {
     originalPrice: 1499,
     discount: 33,
     stock: 50,
+    sizes: ['S', 'M', 'L', 'XL'] as string[],
+    colors: [
+      { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, image: '' },
+      { name: 'Black', hex: '#111111', stock: 25, image: '' },
+    ] as Array<{ name: string; hex: string; stock: number; image: string }>,
     image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
     description: 'High-performance athletic apparel with moisture-wicking technology.',
     featured: false,
@@ -69,14 +107,33 @@ export default function AdminDashboard() {
     const totalRev = orders.reduce((sum, o) => (o.status !== 'cancelled' ? sum + o.total : sum), 0);
     const totalOrdersCount = orders.length;
     const lowStockCount = products.filter((p) => p.stock < 20).length;
+    const uniqueCustomers = new Set(
+      orders.map((o) => o.userId || o.address?.phone || o.address?.name).filter(Boolean)
+    ).size;
     return {
       revenue: totalRev,
       orders: totalOrdersCount,
-      customers: 24,
+      customers: uniqueCustomers,
       products: products.length,
       lowStock: lowStockCount,
     };
   }, [orders, products]);
+
+  const toggleProductSize = (size: string) => {
+    setProductForm((f) => ({
+      ...f,
+      sizes: f.sizes.includes(size) ? f.sizes.filter((s) => s !== size) : [...f.sizes, size],
+    }));
+  };
+
+  const handleAddCustomSize = () => {
+    const trimmed = customSizeInput.trim();
+    if (!trimmed) return;
+    if (!productForm.sizes.includes(trimmed)) {
+      setProductForm((f) => ({ ...f, sizes: [...f.sizes, trimmed] }));
+    }
+    setCustomSizeInput('');
+  };
 
   // Handlers for Products
   const handleSaveProduct = (e: React.FormEvent) => {
@@ -85,6 +142,31 @@ export default function AdminDashboard() {
       addNotification('error', 'Product name is required');
       return;
     }
+    if (productForm.sizes.length === 0) {
+      addNotification('error', 'Please select at least one size');
+      return;
+    }
+
+    const formattedColors = productForm.colors
+      .filter((c) => c.name.trim())
+      .map((c) => ({
+        name: c.name.trim(),
+        hex: c.hex || '#111111',
+        stock: Math.max(0, Number(c.stock) || 0),
+        ...(c.image?.trim() ? { image: c.image.trim() } : {}),
+      }));
+
+    const colorStockSum = formattedColors.reduce((sum, c) => sum + c.stock, 0);
+    const totalStock = formattedColors.length > 0 ? colorStockSum : Math.max(1, Number(productForm.stock) || 1);
+    const perSizeStock = Math.max(1, Math.round(totalStock / productForm.sizes.length));
+    const formattedSizes = productForm.sizes.map((sz) => {
+      const existing = editingProduct?.sizes?.find((s) => s.size === sz);
+      return { size: sz, stock: existing ? existing.stock : perSizeStock };
+    });
+
+    const mergedImages = Array.from(
+      new Set([productForm.image, ...formattedColors.map((c) => c.image).filter(Boolean) as string[]].filter(Boolean))
+    );
 
     if (editingProduct) {
       updateProduct(editingProduct.id, {
@@ -95,8 +177,10 @@ export default function AdminDashboard() {
         price: Number(productForm.price),
         originalPrice: Number(productForm.originalPrice),
         discount: Math.round(((Number(productForm.originalPrice) - Number(productForm.price)) / Number(productForm.originalPrice)) * 100),
-        stock: Number(productForm.stock),
-        images: [productForm.image],
+        stock: totalStock,
+        sizes: formattedSizes,
+        ...(formattedColors.length > 0 ? { colors: formattedColors } : {}),
+        images: mergedImages,
         description: productForm.description,
         featured: productForm.featured,
       });
@@ -111,8 +195,10 @@ export default function AdminDashboard() {
         price: Number(productForm.price),
         originalPrice: Number(productForm.originalPrice),
         discount: Math.round(((Number(productForm.originalPrice) - Number(productForm.price)) / Number(productForm.originalPrice)) * 100),
-        stock: Number(productForm.stock),
-        images: [productForm.image],
+        stock: totalStock,
+        sizes: formattedSizes,
+        ...(formattedColors.length > 0 ? { colors: formattedColors } : {}),
+        images: mergedImages,
         description: productForm.description,
         featured: productForm.featured,
       });
@@ -123,6 +209,7 @@ export default function AdminDashboard() {
 
   const handleOpenEdit = (p: Product) => {
     setEditingProduct(p);
+    setCustomSizeInput('');
     setProductForm({
       name: p.name,
       category: p.category,
@@ -132,6 +219,13 @@ export default function AdminDashboard() {
       originalPrice: p.originalPrice,
       discount: p.discount,
       stock: p.stock,
+      sizes: (p.sizes || []).map((s) => s.size),
+      colors: (p.colors || []).map((c) => ({
+        name: c.name,
+        hex: c.hex,
+        stock: c.stock,
+        image: c.image || '',
+      })),
       image: p.images[0] || '',
       description: p.description,
       featured: p.featured,
@@ -434,6 +528,11 @@ export default function AdminDashboard() {
                     originalPrice: 1499,
                     discount: 33,
                     stock: 50,
+                    sizes: ['S', 'M', 'L', 'XL'],
+                    colors: [
+                      { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, image: '' },
+                      { name: 'Black', hex: '#111111', stock: 25, image: '' },
+                    ],
                     image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
                     description: 'Engineered with quick-dry breathable performance fabric.',
                     featured: false,
@@ -660,33 +759,56 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {[
-                  { name: 'Sumeet Gite', email: 'sumeet@sportika.in', phone: '+91 98765 43210', orders: orders.length, spent: orders.reduce((s, o) => s + o.total, 0), city: 'Pune' },
-                  { name: 'Priya Sharma', email: 'priya@gmail.com', phone: '+91 87654 32109', orders: 4, spent: 7850, city: 'Mumbai' },
-                  { name: 'Rahul Desai', email: 'rahul.d@yahoo.com', phone: '+91 76543 21098', orders: 2, spent: 3499, city: 'Bangalore' },
-                  { name: 'Ankit Kumar', email: 'ankit.fit@gmail.com', phone: '+91 65432 10987', orders: 3, spent: 5200, city: 'Delhi' },
-                ].map((c) => (
-                  <tr key={c.email}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{
-                          width: 36, height: 36, borderRadius: '50%',
-                          background: 'linear-gradient(135deg, #1565C0, #FF6F00)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          color: 'white', fontWeight: 700, fontSize: '0.85rem'
-                        }}>
-                          {c.name.charAt(0)}
-                        </div>
-                        <span style={{ fontWeight: 700, color: '#0F172A' }}>{c.name}</span>
-                      </div>
+                {orders.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: '32px 16px', color: '#64748B' }}>
+                      No customer orders yet. Real customers will appear here automatically as orders are placed.
                     </td>
-                    <td>{c.email}</td>
-                    <td>{c.phone}</td>
-                    <td style={{ fontWeight: 700 }}>{c.orders} orders</td>
-                    <td style={{ fontWeight: 800, color: '#1565C0' }}>₹{c.spent.toLocaleString('en-IN')}</td>
-                    <td>{c.city}</td>
                   </tr>
-                ))}
+                ) : (
+                  Array.from(
+                    orders.reduce((map, o) => {
+                      const key = o.userId || o.address?.phone || o.address?.name || o.orderNumber;
+                      const prev = map.get(key);
+                      if (prev) {
+                        prev.orders += 1;
+                        prev.spent += o.status !== 'cancelled' ? o.total : 0;
+                      } else {
+                        map.set(key, {
+                          key,
+                          name: o.address?.name || 'Customer',
+                          email: o.userId || '-',
+                          phone: o.address?.phone || '-',
+                          orders: 1,
+                          spent: o.status !== 'cancelled' ? o.total : 0,
+                          city: o.address?.city || '-',
+                        });
+                      }
+                      return map;
+                    }, new Map<string, { key: string; name: string; email: string; phone: string; orders: number; spent: number; city: string }>())
+                  ).map(([, c]) => (
+                    <tr key={c.key}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{
+                            width: 36, height: 36, borderRadius: '50%',
+                            background: 'linear-gradient(135deg, #1565C0, #FF6F00)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            color: 'white', fontWeight: 700, fontSize: '0.85rem'
+                          }}>
+                            {c.name.charAt(0)}
+                          </div>
+                          <span style={{ fontWeight: 700, color: '#0F172A' }}>{c.name}</span>
+                        </div>
+                      </td>
+                      <td>{c.email}</td>
+                      <td>{c.phone}</td>
+                      <td style={{ fontWeight: 700 }}>{c.orders} {c.orders === 1 ? 'order' : 'orders'}</td>
+                      <td style={{ fontWeight: 800, color: '#1565C0' }}>₹{c.spent.toLocaleString('en-IN')}</td>
+                      <td>{c.city}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -764,36 +886,78 @@ export default function AdminDashboard() {
                 <label className="form-label">Store Brand Name</label>
                 <input type="text" className="form-input" defaultValue="Sportika Global Sportswear" id="setting-store-name" />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div className="responsive-grid-2" style={{ gap: 16 }}>
                 <div className="form-group">
                   <label className="form-label">Customer Support Email</label>
-                  <input type="email" className="form-input" defaultValue="support@sportika.in" id="setting-email" />
+                  <input
+                    type="email"
+                    className="form-input"
+                    value={storeSettings.email}
+                    onChange={(e) => setStoreSettings((s) => ({ ...s, email: e.target.value }))}
+                    id="setting-email"
+                  />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Toll-Free Helpline</label>
-                  <input type="text" className="form-input" defaultValue="+91 1800-SPORTIKA" id="setting-phone" />
+                  <label className="form-label">Support Phone / WhatsApp</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={storeSettings.phone}
+                    onChange={(e) => setStoreSettings((s) => ({ ...s, phone: e.target.value }))}
+                    id="setting-phone"
+                  />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div className="responsive-grid-2" style={{ gap: 16 }}>
                 <div className="form-group">
-                  <label className="form-label">GSTIN Identification</label>
-                  <input type="text" className="form-input" defaultValue="27ABCDE1234F1Z5" id="setting-gst" />
+                  <label className="form-label">GSTIN Identification (Optional)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Enter GSTIN if applicable"
+                    value={storeSettings.gstin}
+                    onChange={(e) => setStoreSettings((s) => ({ ...s, gstin: e.target.value }))}
+                    id="setting-gst"
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Free Shipping Minimum (₹)</label>
-                  <input type="number" className="form-input" defaultValue={999} id="setting-shipping" />
+                  <input
+                    type="number"
+                    className="form-input"
+                    value={storeSettings.freeShippingMin}
+                    onChange={(e) => setStoreSettings((s) => ({ ...s, freeShippingMin: e.target.value }))}
+                    id="setting-shipping"
+                  />
                 </div>
               </div>
               <div className="form-group">
                 <label className="form-label">Warehouse Dispatch Hub</label>
-                <input type="text" className="form-input" defaultValue="Plot 42, Sportika Logistics Park, Pune 411001" id="setting-hub" />
+                <input
+                  type="text"
+                  className="form-input"
+                  value={storeSettings.hub}
+                  onChange={(e) => setStoreSettings((s) => ({ ...s, hub: e.target.value }))}
+                  id="setting-hub"
+                />
               </div>
               <button
                 className="btn btn-primary"
-                onClick={() => addNotification('success', 'Store settings saved successfully!')}
+                disabled={savingSettings}
+                onClick={async () => {
+                  setSavingSettings(true);
+                  try {
+                    await settingsAPI.save(storeSettings);
+                    addNotification('success', 'Store settings saved to database!');
+                  } catch (err: any) {
+                    addNotification('error', err?.message || 'Failed to save settings.');
+                  } finally {
+                    setSavingSettings(false);
+                  }
+                }}
                 id="save-settings-btn"
               >
-                Save Settings
+                {savingSettings ? 'Saving...' : 'Save Settings'}
               </button>
             </div>
           </div>
@@ -829,7 +993,7 @@ export default function AdminDashboard() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div className="responsive-grid-2" style={{ gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">Gender Category</label>
                     <select
@@ -859,7 +1023,7 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+                <div className="responsive-grid-3" style={{ gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">Selling Price (₹) *</label>
                     <input
@@ -888,6 +1052,256 @@ export default function AdminDashboard() {
                       onChange={(e) => setProductForm((f) => ({ ...f, stock: Number(e.target.value) }))}
                       required
                     />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Available Sizes * ({productForm.sizes.length} selected)</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                    {PRESET_SIZES.map((sz) => {
+                      const active = productForm.sizes.includes(sz);
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => toggleProductSize(sz)}
+                          style={{
+                            padding: '7px 14px',
+                            borderRadius: 10,
+                            border: active ? '1.5px solid #1565C0' : '1.5px solid #E2E8F0',
+                            background: active ? '#1565C0' : '#F8FAFC',
+                            color: active ? 'white' : '#334155',
+                            fontFamily: 'Outfit',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {sz}
+                        </button>
+                      );
+                    })}
+                    {productForm.sizes
+                      .filter((sz) => !PRESET_SIZES.includes(sz))
+                      .map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => toggleProductSize(sz)}
+                          title="Click to remove"
+                          style={{
+                            padding: '7px 14px',
+                            borderRadius: 10,
+                            border: '1.5px solid #FF6B35',
+                            background: '#FFF7ED',
+                            color: '#C2410C',
+                            fontFamily: 'Outfit',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {sz} ×
+                        </button>
+                      ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Add custom size (e.g. UK 8, 32, 3XL)"
+                      value={customSizeInput}
+                      onChange={(e) => setCustomSizeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomSize();
+                        }
+                      }}
+                      style={{ flex: 1, minWidth: 0, padding: '8px 12px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomSize}
+                      className="btn btn-outline btn-sm"
+                      style={{ whiteSpace: 'nowrap' }}
+                    >
+                      + Add Size
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Colors, Stock &amp; Stock Photo per Color ({productForm.colors.length})</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                    {PRESET_COLORS.map((pc) => (
+                      <button
+                        key={pc.name}
+                        type="button"
+                        onClick={() => {
+                          if (!productForm.colors.some((c) => c.name.toLowerCase() === pc.name.toLowerCase())) {
+                            setProductForm((f) => ({
+                              ...f,
+                              colors: [...f.colors, { name: pc.name, hex: pc.hex, stock: 20, image: '' }],
+                            }));
+                          }
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '5px 10px',
+                          borderRadius: 50,
+                          border: '1px solid #E2E8F0',
+                          background: '#F8FAFC',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ width: 10, height: 10, borderRadius: '50%', background: pc.hex, border: '1px solid rgba(0,0,0,0.15)' }} />
+                        + {pc.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {productForm.colors.map((c, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          background: '#F8FAFC',
+                          border: '1px solid #E2E8F0',
+                          borderRadius: 12,
+                          padding: 10,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <input
+                            type="color"
+                            value={c.hex}
+                            onChange={(e) =>
+                              setProductForm((f) => ({
+                                ...f,
+                                colors: f.colors.map((item, i) => (i === idx ? { ...item, hex: e.target.value } : item)),
+                              }))
+                            }
+                            style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
+                            title="Pick color"
+                          />
+                          <input
+                            type="text"
+                            className="form-input"
+                            placeholder="Color name (e.g. Red)"
+                            value={c.name}
+                            onChange={(e) =>
+                              setProductForm((f) => ({
+                                ...f,
+                                colors: f.colors.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item)),
+                              }))
+                            }
+                            style={{ flex: 1, minWidth: 120, padding: '7px 10px' }}
+                          />
+                          <input
+                            type="number"
+                            className="form-input"
+                            placeholder="Stock"
+                            min={0}
+                            value={c.stock}
+                            onChange={(e) =>
+                              setProductForm((f) => ({
+                                ...f,
+                                colors: f.colors.map((item, i) => (i === idx ? { ...item, stock: Number(e.target.value) } : item)),
+                              }))
+                            }
+                            style={{ width: 85, padding: '7px 10px' }}
+                            title="Stock for this color"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductForm((f) => ({
+                                ...f,
+                                colors: f.colors.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: 8, padding: '7px 10px', cursor: 'pointer', fontWeight: 700 }}
+                            title="Remove color"
+                          >
+                            ×
+                          </button>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <label
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              border: '1px dashed #1565C0',
+                              background: '#EFF6FF',
+                              color: '#1565C0',
+                              fontWeight: 700,
+                              fontSize: '0.75rem',
+                              cursor: uploadingColorIdx === idx ? 'wait' : 'pointer',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <Upload size={13} />
+                            <span>{uploadingColorIdx === idx ? 'Uploading...' : 'Upload Color Photo'}</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/gif"
+                              style={{ display: 'none' }}
+                              disabled={uploadingColorIdx === idx}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (file.size > 5 * 1024 * 1024) {
+                                  addNotification('error', 'Image must be smaller than 5 MB.');
+                                  return;
+                                }
+                                setUploadingColorIdx(idx);
+                                try {
+                                  const uploadedUrl = await productsAPI.uploadImage(file);
+                                  setProductForm((f) => ({
+                                    ...f,
+                                    colors: f.colors.map((item, i) => (i === idx ? { ...item, image: uploadedUrl } : item)),
+                                  }));
+                                  addNotification('success', `${c.name || 'Color'} photo uploaded!`);
+                                } catch (err: any) {
+                                  addNotification('error', err?.message || 'Color photo upload failed.');
+                                } finally {
+                                  setUploadingColorIdx(null);
+                                  e.target.value = '';
+                                }
+                              }}
+                            />
+                          </label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            placeholder="Or paste photo URL for this color"
+                            value={c.image}
+                            onChange={(e) =>
+                              setProductForm((f) => ({
+                                ...f,
+                                colors: f.colors.map((item, i) => (i === idx ? { ...item, image: e.target.value } : item)),
+                              }))
+                            }
+                            style={{ flex: 1, minWidth: 160, padding: '6px 10px', fontSize: '0.78rem' }}
+                          />
+                          {c.image && (
+                            <img src={c.image} alt={c.name} style={{ width: 34, height: 34, borderRadius: 6, objectFit: 'cover', border: '1px solid #CBD5E1' }} />
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -924,23 +1338,13 @@ export default function AdminDashboard() {
                             addNotification('error', 'Image must be smaller than 5 MB.');
                             return;
                           }
-                          if (!supabase) {
-                            addNotification('error', 'Supabase Storage is not configured.');
-                            return;
-                          }
                           setUploadingImage(true);
                           try {
-                            const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-                            const path = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-                            const { error } = await supabase.storage
-                              .from('product-images')
-                              .upload(path, file, { upsert: true, contentType: file.type });
-                            if (error) throw error;
-                            const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(path);
-                            setProductForm((f) => ({ ...f, image: urlData.publicUrl }));
+                            const uploadedUrl = await productsAPI.uploadImage(file);
+                            setProductForm((f) => ({ ...f, image: uploadedUrl }));
                             addNotification('success', 'Product image uploaded!');
                           } catch (err: any) {
-                            addNotification('error', err?.message || 'Image upload failed (admin Supabase session required).');
+                            addNotification('error', err?.message || 'Image upload failed.');
                           } finally {
                             setUploadingImage(false);
                             e.target.value = '';
@@ -951,7 +1355,7 @@ export default function AdminDashboard() {
                     <span style={{ fontSize: '0.75rem', color: '#64748B' }}>PNG, JPG, WEBP up to 5 MB</span>
                   </div>
                   <input
-                    type="url"
+                    type="text"
                     className="form-input"
                     value={productForm.image}
                     onChange={(e) => setProductForm((f) => ({ ...f, image: e.target.value }))}
@@ -1030,7 +1434,7 @@ export default function AdminDashboard() {
                     required
                   />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div className="responsive-grid-2" style={{ gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">Discount Type</label>
                     <select
@@ -1053,7 +1457,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div className="responsive-grid-2" style={{ gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">Minimum Order (₹)</label>
                     <input
@@ -1108,13 +1512,13 @@ export default function AdminDashboard() {
 
             <div className="modal-body">
               {/* Company & Customer header */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, paddingBottom: 20, borderBottom: '1px solid #E2E8F8', marginBottom: 20 }}>
+              <div className="responsive-grid-2" style={{ gap: 24, paddingBottom: 20, borderBottom: '1px solid #E2E8F8', marginBottom: 20 }}>
                 <div>
                   <div style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '1.1rem', color: '#1565C0' }}>SPORTIKA GLOBAL</div>
                   <div style={{ fontSize: '0.8rem', color: '#64748B', lineHeight: 1.6, marginTop: 4 }}>
-                    Sportika Logistics Park, Pune, Maharashtra 411001<br />
-                    GSTIN: 27ABCDE1234F1Z5<br />
-                    support@sportika.in
+                    {storeSettings.hub}<br />
+                    {storeSettings.gstin ? <>GSTIN: {storeSettings.gstin}<br /></> : null}
+                    {storeSettings.email}
                   </div>
                 </div>
                 <div>

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, Address, CartItem, Product, WishlistItem, Order, OrderStatus, Coupon } from '../types';
 import { MOCK_PRODUCTS, MOCK_ORDERS, MOCK_USER } from '../data/mockData';
-import { authAPI, cartAPI, getToken } from '../api';
+import { authAPI, cartAPI, ordersAPI, productsAPI, couponsAPI, getToken } from '../api';
 import { supabase } from '../lib/supabase';
 
 // ── Auth Store ──
@@ -168,6 +168,15 @@ export const useProductStore = create<ProductStore>()(
     (set, get) => ({
       products: MOCK_PRODUCTS,
       fetchProducts: async () => {
+        try {
+          const res = (await productsAPI.getAll()) as any;
+          if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+            set({ products: res.data });
+            return;
+          }
+        } catch (err) {
+          console.warn('D1 fetchProducts fallback:', err);
+        }
         if (!supabase) return;
         try {
           const { data, error } = await supabase
@@ -175,10 +184,7 @@ export const useProductStore = create<ProductStore>()(
             .select('*')
             .order('created_at', { ascending: false });
           if (!error && data && data.length > 0) {
-            const dbProducts = data.map(fromDbProduct);
-            const dbIds = new Set(dbProducts.map((p) => p.id));
-            const merged = [...dbProducts, ...MOCK_PRODUCTS.filter((m) => !dbIds.has(m.id))];
-            set({ products: merged });
+            set({ products: data.map(fromDbProduct) });
           }
         } catch (err) {
           console.warn('Supabase fetchProducts error:', err);
@@ -226,6 +232,7 @@ export const useProductStore = create<ProductStore>()(
         };
 
         set((state) => ({ products: [newProduct, ...state.products] }));
+        void productsAPI.upsert(newProduct).catch((err) => console.warn('D1 addProduct sync:', err));
         if (supabase) {
           void supabase.from('products').upsert(toDbProduct(newProduct));
         }
@@ -235,9 +242,10 @@ export const useProductStore = create<ProductStore>()(
         set((state) => ({
           products: state.products.map((p) => (p.id === id ? { ...p, ...updates } : p)),
         }));
-        if (supabase) {
-          const updated = get().products.find((p) => p.id === id);
-          if (updated) {
+        const updated = get().products.find((p) => p.id === id);
+        if (updated) {
+          void productsAPI.upsert(updated).catch((err) => console.warn('D1 updateProduct sync:', err));
+          if (supabase) {
             void supabase.from('products').upsert(toDbProduct(updated));
           }
         }
@@ -246,6 +254,7 @@ export const useProductStore = create<ProductStore>()(
         set((state) => ({
           products: state.products.filter((p) => p.id !== id),
         }));
+        void productsAPI.delete(id).catch((err) => console.warn('D1 deleteProduct sync:', err));
         if (supabase) {
           void supabase.from('products').delete().eq('id', id);
         }
@@ -286,12 +295,85 @@ interface OrderStore {
   }) => Order;
   updateOrderStatus: (orderId: string, status: OrderStatus, description?: string) => void;
   cancelOrder: (orderId: string, reason?: string) => void;
+  fetchOrders: (isAdmin?: boolean) => Promise<void>;
 }
+
+const fromDbOrder = (row: any): Order => {
+  const created = row.createdAt || row.created_at || new Date().toISOString();
+  const updated = row.updatedAt || row.updated_at || created;
+  const rawTracking = Array.isArray(row.tracking) ? row.tracking : [];
+  return {
+    id: String(row.id),
+    orderNumber: row.orderNumber || row.order_number || String(row.id),
+    userId: row.userId || row.user_id || row.customer_email || '',
+    items: (row.items || []).map((it: any) => ({
+      productId: it.productId || it.product?.id || '',
+      product: it.product || {
+        id: it.productId || '',
+        name: it.name || 'Sportika Item',
+        slug: it.slug || '',
+        brand: 'Sportika',
+        description: '',
+        category: 'men',
+        subcategory: 'tshirts',
+        sport: 'Training',
+        images: it.image ? [it.image] : [],
+        price: Number(it.price) || 0,
+        originalPrice: Number(it.price) || 0,
+        discount: 0,
+        sizes: [],
+        colors: [],
+        rating: 5,
+        reviewCount: 0,
+        stock: 0,
+        sold: 0,
+        tags: [],
+        featured: false,
+        newArrival: false,
+        bestseller: false,
+        active: true,
+        createdAt: created,
+      },
+      size: it.size || 'M',
+      color: it.color || 'Standard',
+      quantity: Number(it.quantity) || 1,
+      price: Number(it.price) || 0,
+    })),
+    address: row.address || { id: '', name: row.customer_name || 'Customer', phone: '', line1: '', city: '', state: '', pincode: '', country: 'India', isDefault: true },
+    payment: row.payment || { method: 'cod', status: 'pending', amount: Number(row.total) || 0 },
+    status: (row.status || 'pending') as OrderStatus,
+    subtotal: Number(row.subtotal) || 0,
+    discount: Number(row.discount) || 0,
+    shipping: Number(row.shipping) || 0,
+    tax: Number(row.tax) || 0,
+    total: Number(row.total) || 0,
+    couponCode: row.couponCode || row.coupon_code || undefined,
+    tracking: rawTracking.map((t: any) => ({
+      status: t.label || t.status || 'Update',
+      description: t.description || '',
+      location: t.location,
+      timestamp: t.timestamp || created,
+    })),
+    createdAt: created,
+    updatedAt: updated,
+    expectedDelivery: row.expectedDelivery || new Date(new Date(created).getTime() + 1000 * 60 * 60 * 24 * 4).toISOString(),
+  };
+};
 
 export const useOrderStore = create<OrderStore>()(
   persist(
     (set) => ({
-      orders: MOCK_ORDERS,
+      orders: [],
+      fetchOrders: async (isAdmin = false) => {
+        try {
+          const res = (isAdmin ? await ordersAPI.getAdminOrders() : await ordersAPI.getMyOrders()) as any;
+          if (res?.success && Array.isArray(res.data)) {
+            set({ orders: res.data.map(fromDbOrder) });
+          }
+        } catch (err) {
+          console.warn('fetchOrders error:', err);
+        }
+      },
       createOrder: (data) => {
         const now = new Date();
         const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
@@ -345,7 +427,8 @@ export const useOrderStore = create<OrderStore>()(
         set((state) => ({ orders: [newOrder, ...state.orders] }));
         return newOrder;
       },
-      updateOrderStatus: (orderId, status, description) =>
+      updateOrderStatus: (orderId, status, description) => {
+        void ordersAPI.updateOrderStatus(orderId, status, description).catch((err) => console.warn('updateOrderStatus sync:', err));
         set((state) => ({
           orders: state.orders.map((o) => {
             if (o.id !== orderId) return o;
@@ -374,8 +457,10 @@ export const useOrderStore = create<OrderStore>()(
               tracking: [newTrack, ...currentTracking],
             };
           }),
-        })),
-      cancelOrder: (orderId, reason) =>
+        }));
+      },
+      cancelOrder: (orderId, reason) => {
+        void ordersAPI.cancelOrder(orderId, reason).catch((err) => console.warn('cancelOrder sync:', err));
         set((state) => ({
           orders: state.orders.map((o) => {
             if (o.id !== orderId) return o;
@@ -393,7 +478,8 @@ export const useOrderStore = create<OrderStore>()(
               ],
             };
           }),
-        })),
+        }));
+      },
     }),
     { name: 'sportika-orders' }
   )
@@ -451,6 +537,7 @@ export const DEFAULT_COUPONS: Coupon[] = [
 
 interface CouponStore {
   coupons: Coupon[];
+  fetchCoupons: () => Promise<void>;
   addCoupon: (coupon: Omit<Coupon, 'id' | 'usedCount'>) => Coupon;
   deleteCoupon: (id: string) => void;
   toggleCoupon: (id: string) => void;
@@ -458,8 +545,18 @@ interface CouponStore {
 
 export const useCouponStore = create<CouponStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       coupons: DEFAULT_COUPONS,
+      fetchCoupons: async () => {
+        try {
+          const res = (await couponsAPI.getAll()) as any;
+          if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+            set({ coupons: res.data });
+          }
+        } catch (err) {
+          console.warn('fetchCoupons error:', err);
+        }
+      },
       addCoupon: (data) => {
         const newCoupon: Coupon = {
           ...data,
@@ -468,14 +565,22 @@ export const useCouponStore = create<CouponStore>()(
           usedCount: 0,
         };
         set((state) => ({ coupons: [newCoupon, ...state.coupons] }));
+        void couponsAPI.upsert(newCoupon).catch((err) => console.warn('addCoupon sync:', err));
         return newCoupon;
       },
-      deleteCoupon: (id) =>
-        set((state) => ({ coupons: state.coupons.filter((c) => c.id !== id) })),
-      toggleCoupon: (id) =>
+      deleteCoupon: (id) => {
+        set((state) => ({ coupons: state.coupons.filter((c) => c.id !== id) }));
+        void couponsAPI.delete(id).catch((err) => console.warn('deleteCoupon sync:', err));
+      },
+      toggleCoupon: (id) => {
+        const target = get().coupons.find((c) => c.id === id);
         set((state) => ({
           coupons: state.coupons.map((c) => (c.id === id ? { ...c, active: !c.active } : c)),
-        })),
+        }));
+        if (target) {
+          void couponsAPI.toggle(id, !target.active).catch((err) => console.warn('toggleCoupon sync:', err));
+        }
+      },
     }),
     { name: 'sportika-coupons' }
   )

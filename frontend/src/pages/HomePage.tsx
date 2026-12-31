@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronRight, Zap, ArrowRight, Star, TrendingUp, Award, Shield,
-  Truck, RefreshCw, Play, ChevronLeft, Headphones, Tag
+  Truck, RefreshCw, Play, ChevronLeft, Headphones, Tag, CreditCard, Layers
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import SportikaLogo from '../components/SportikaLogo';
@@ -243,9 +243,9 @@ export default function HomePage() {
                     {/* Stats */}
                     <div className="hero-stats">
                       {[
-                        { val: '50K+', lbl: 'Athletes' },
-                        { val: '200+', lbl: 'Styles' },
-                        { val: '4.8★', lbl: 'Rating' },
+                        { val: '100%', lbl: 'Authentic Gear' },
+                        { val: `${allProducts.length}+`, lbl: 'Styles' },
+                        { val: '7 Days', lbl: 'Easy Returns' },
                         { val: 'PAN India', lbl: 'Delivery' },
                       ].map(stat => (
                         <div key={stat.lbl}>
@@ -475,13 +475,26 @@ export default function HomePage() {
 
           <div className="why-grid">
             {[
-              { icon: '🚚', title: 'Free Shipping', desc: 'Complimentary delivery on all orders, no minimum required.', color: '#22C55E' },
-              { icon: '💳', title: 'Cash on Delivery', desc: 'Pay when your order arrives — no upfront worries.', color: '#3D52D5' },
-              { icon: '↩️', title: 'Easy Returns', desc: 'Changed your mind? Return within 7 days, hassle-free.', color: '#FF6B35' },
-              { icon: '🧵', title: 'High-Tech Fabric', desc: 'Performance fabrics engineered for your everyday comfort.', color: '#8B5CF6' },
+              { icon: <Truck size={28} />, title: 'Free Shipping', desc: 'Complimentary delivery on all orders, no minimum required.', color: '#22C55E' },
+              { icon: <CreditCard size={28} />, title: 'Cash on Delivery', desc: 'Pay when your order arrives — no upfront worries.', color: '#3D52D5' },
+              { icon: <RefreshCw size={28} />, title: 'Easy Returns', desc: 'Changed your mind? Return within 7 days, hassle-free.', color: '#FF6B35' },
+              { icon: <Layers size={28} />, title: 'High-Tech Fabric', desc: 'Performance fabrics engineered for your everyday comfort.', color: '#8B5CF6' },
             ].map(w => (
               <div key={w.title} className="why-card">
-                <div className="why-card-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem' }}>
+                <div
+                  className="why-card-icon"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 64,
+                    height: 64,
+                    borderRadius: '50%',
+                    background: `${w.color}15`,
+                    color: w.color,
+                    margin: '0 auto 16px',
+                  }}
+                >
                   {w.icon}
                 </div>
                 <div className="why-card-title">{w.title}</div>
@@ -493,35 +506,26 @@ export default function HomePage() {
       </section>
 
       {/* ══════════════════════════════════════════════
-          TESTIMONIALS
+          PERFORMANCE STANDARDS
       ══════════════════════════════════════════════ */}
       <section className="section" style={{ background: 'white' }}>
         <div className="container">
           <div className="section-header">
-            <div className="section-eyebrow"><Star size={13} /> Customer Love</div>
-            <h2 className="section-title h1">What Athletes Say</h2>
-            <p className="section-subtitle">Trusted by 50,000+ athletes across India</p>
+            <div className="section-eyebrow"><Award size={13} /> Sportika Standard</div>
+            <h2 className="section-title h1">Built for Every Athlete</h2>
+            <p className="section-subtitle">Engineered performance apparel designed for Indian weather and daily training</p>
           </div>
 
           <div className="responsive-grid-3" style={{ gap: 20 }}>
             {[
-              { name: 'Arjun Sharma', role: 'Marathon Runner, Mumbai', avatar: 'https://randomuser.me/api/portraits/men/32.jpg', rating: 5, sport: '🏃', text: 'The Pro Runner T-Shirt is incredible. Wore it for my first marathon — 42km and still felt fresh. The moisture-wicking fabric is next level!' },
-              { name: 'Priya Nair', role: 'CrossFit Athlete, Bangalore', avatar: 'https://randomuser.me/api/portraits/women/44.jpg', rating: 5, sport: '💪', text: "Sportika's Power Leggings are a game-changer. High waist, perfect flex during WODs, and they still look brand new after 6 months of daily use." },
-              { name: 'Rahul Desai', role: 'Football Coach, Pune', avatar: 'https://randomuser.me/api/portraits/men/67.jpg', rating: 5, sport: '⚽', text: 'Ordered for my entire team — everyone is impressed. Premium quality at a great price. Delivery was super fast and customer service was excellent!' },
+              { title: 'Moisture-Wicking Fabric', tag: 'Breathable Tech', text: 'Lightweight quick-dry weaves pull sweat away from the skin so you stay cool and focused through long runs and intense gym sessions.' },
+              { title: '4-Way Stretch Comfort', tag: 'Unrestricted Fit', text: 'Ergonomic flatlock seams and flexible athletic cuts move naturally with your body without chafing or losing shape after washes.' },
+              { title: 'Fast PAN-India Dispatch', tag: 'Pune Fulfillment', text: 'Every order is quality-checked and packed directly from our Pune hub with live order tracking and 7-day hassle-free size exchanges.' },
             ].map(r => (
-              <div key={r.name} className="testimonial-card">
-                <div style={{ fontSize: '2rem', marginBottom: 12 }}>{r.sport}</div>
-                <div style={{ display: 'flex', gap: 3, marginBottom: 14 }}>
-                  {Array.from({ length: r.rating }, (_, i) => <Star key={i} size={14} fill="#F59E0B" color="#F59E0B" />)}
-                </div>
-                <p style={{ color: '#4A5280', lineHeight: 1.75, fontSize: '0.875rem', marginBottom: 20 }}>"{r.text}"</p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <img src={r.avatar} alt={r.name} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: '2px solid #E4E7F0' }} />
-                  <div>
-                    <div style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.9rem' }}>{r.name}</div>
-                    <div style={{ fontSize: '0.75rem', color: '#8B93B8' }}>{r.role}</div>
-                  </div>
-                </div>
+              <div key={r.title} className="testimonial-card">
+                <div style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.75rem', color: '#FF6B35', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>{r.tag}</div>
+                <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.1rem', color: '#1B1F3B', marginBottom: 10 }}>{r.title}</div>
+                <p style={{ color: '#4A5280', lineHeight: 1.75, fontSize: '0.875rem', margin: 0 }}>{r.text}</p>
               </div>
             ))}
           </div>

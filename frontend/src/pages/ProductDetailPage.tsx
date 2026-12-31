@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Heart, ShoppingCart, Star, Truck, Shield, RefreshCw,
   ChevronLeft, ChevronRight, Share2, Check, Minus, Plus, Info
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
-import { useCartStore, useWishlistStore, useUIStore, useProductStore } from '../store';
+import { useCartStore, useWishlistStore, useUIStore, useProductStore, useAuthStore } from '../store';
+import { productsAPI } from '../api';
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -16,15 +17,35 @@ export default function ProductDetailPage() {
   const relatedProducts = products.filter((p) => p.id !== product?.id && p.category === product?.category).slice(0, 4);
 
   const [activeImage, setActiveImage] = useState(0);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const scrollToImage = (idx: number) => {
+    const clamped = ((idx % product!.images.length) + product!.images.length) % product!.images.length;
+    setActiveImage(clamped);
+    if (galleryRef.current) {
+      galleryRef.current.scrollTo({ left: clamped * galleryRef.current.clientWidth, behavior: 'smooth' });
+    }
+  };
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState(product?.colors[0]?.name || '');
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'description' | 'size-guide' | 'reviews'>('description');
   const [sizeError, setSizeError] = useState(false);
+  const [reviews, setReviews] = useState<Array<{ id: string; userName: string; rating: number; comment: string; verified: boolean; createdAt: string }>>([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const { addItem, openCart } = useCartStore();
   const { toggleItem, isWishlisted } = useWishlistStore();
   const { addNotification } = useUIStore();
+  const { isAuthenticated } = useAuthStore();
+
+  useEffect(() => {
+    if (!product?.id) return;
+    productsAPI.getReviews(product.id).then((res: any) => {
+      if (res?.success && Array.isArray(res.data)) setReviews(res.data);
+    }).catch(() => {});
+  }, [product?.id]);
 
   if (!product) {
     return (
@@ -89,65 +110,107 @@ export default function ProductDetailPage() {
 
         {/* Product Layout */}
         <div className="responsive-product-layout" style={{ gap: 48, background: 'white', borderRadius: 24, padding: 32, boxShadow: '0 2px 12px rgba(21,101,192,0.08)', border: '1px solid #E2E8F8' }}>
-          {/* Image Gallery */}
-          <div style={{ display: 'flex', gap: 12 }}>
-            {/* Thumbnails */}
-            {product.images.length > 1 && (
-              <div className="product-thumbnails">
+          {/* Swipeable Image Gallery */}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', background: '#EEF2FF' }}>
+              <div
+                ref={galleryRef}
+                className="product-swipe-track"
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (el.clientWidth > 0) {
+                    const idx = Math.round(el.scrollLeft / el.clientWidth);
+                    if (idx !== activeImage) setActiveImage(idx);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  overflowX: 'auto',
+                  scrollSnapType: 'x mandatory',
+                  WebkitOverflowScrolling: 'touch',
+                  scrollbarWidth: 'none',
+                }}
+              >
                 {product.images.map((img, i) => (
                   <div
                     key={i}
-                    className={`product-thumb ${activeImage === i ? 'active' : ''}`}
-                    onClick={() => setActiveImage(i)}
+                    style={{
+                      flex: '0 0 100%',
+                      width: '100%',
+                      aspectRatio: '4/5',
+                      scrollSnapAlign: 'start',
+                    }}
                   >
-                    <img src={img} alt={`${product.name} ${i + 1}`} />
+                    <img
+                      src={img}
+                      alt={`${product.name} ${i + 1}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                   </div>
                 ))}
               </div>
-            )}
 
-            {/* Main Image */}
-            <div style={{ flex: 1 }}>
-              <div
-                className="product-image-main"
-                style={{ borderRadius: 20, overflow: 'hidden', background: '#EEF2FF', aspectRatio: '4/5' }}
-              >
-                <img
-                  src={product.images[activeImage]}
-                  alt={product.name}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              </div>
-
-              {/* Image Navigation */}
               {product.images.length > 1 && (
-                <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12 }}>
-                  <button
-                    onClick={() => setActiveImage((p) => (p - 1 + product.images.length) % product.images.length)}
-                    style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid #E2E8F8', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  {product.images.map((_, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setActiveImage(i)}
-                      style={{
-                        width: 8, height: 8, borderRadius: '50%',
-                        background: activeImage === i ? '#1565C0' : '#E2E8F8',
-                        border: 'none', cursor: 'pointer'
-                      }}
-                    />
-                  ))}
-                  <button
-                    onClick={() => setActiveImage((p) => (p + 1) % product.images.length)}
-                    style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid #E2E8F8', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                <div style={{
+                  position: 'absolute',
+                  bottom: 12,
+                  right: 12,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  color: 'white',
+                  fontFamily: 'Outfit',
+                  fontWeight: 700,
+                  fontSize: '0.75rem',
+                  padding: '4px 10px',
+                  borderRadius: 50,
+                  backdropFilter: 'blur(6px)',
+                  pointerEvents: 'none',
+                }}>
+                  {activeImage + 1} / {product.images.length}
                 </div>
               )}
             </div>
+
+            {/* Image Navigation */}
+            {product.images.length > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 14 }}>
+                <button
+                  type="button"
+                  onClick={() => scrollToImage(activeImage - 1)}
+                  aria-label="Previous image"
+                  style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #E2E8F8', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {product.images.map((_, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      onClick={() => scrollToImage(i)}
+                      aria-label={`View image ${i + 1}`}
+                      style={{
+                        width: activeImage === i ? 20 : 8,
+                        height: 8,
+                        borderRadius: 99,
+                        background: activeImage === i ? '#1565C0' : '#CBD5E1',
+                        border: 'none',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s',
+                        padding: 0,
+                      }}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollToImage(activeImage + 1)}
+                  aria-label="Next image"
+                  style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #E2E8F8', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Product Info */}
@@ -216,19 +279,32 @@ export default function ProductDetailPage() {
                 <span style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.9rem' }}>
                   Color: <span style={{ color: '#1565C0' }}>{selectedColor}</span>
                 </span>
+                {selectedColorObj && (
+                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: selectedColorObj.stock > 0 ? '#16A34A' : '#EF4444' }}>
+                    {selectedColorObj.stock > 0 ? `${selectedColorObj.stock} in stock` : 'Out of stock'}
+                  </span>
+                )}
               </div>
               <div className="color-selector">
                 {product.colors.map((color) => (
                   <div
-                    key={color.name}
+                    key={`${color.name}-${color.hex}`}
                     className={`color-option ${selectedColor === color.name ? 'active' : ''}`}
                     style={{
                       backgroundColor: color.hex,
                       border: color.hex === '#F5F5F5' ? '1px solid #E2E8F8' : 'none',
                       opacity: color.stock === 0 ? 0.3 : 1
                     }}
-                    title={`${color.name}${color.stock === 0 ? ' (Out of Stock)' : ''}`}
-                    onClick={() => { if (color.stock > 0) setSelectedColor(color.name); }}
+                    title={`${color.name}${color.stock === 0 ? ' (Out of Stock)' : ` (${color.stock} left)`}`}
+                    onClick={() => {
+                      if (color.stock > 0) {
+                        setSelectedColor(color.name);
+                        if (color.image) {
+                          const idx = product.images.indexOf(color.image);
+                          if (idx >= 0) scrollToImage(idx);
+                        }
+                      }
+                    }}
                   />
                 ))}
               </div>
@@ -441,24 +517,25 @@ export default function ProductDetailPage() {
 
             {activeTab === 'reviews' && (
               <div>
-                <div style={{ display: 'flex', gap: 32, marginBottom: 32 }}>
+                <div style={{ display: 'flex', gap: 32, marginBottom: 32, flexWrap: 'wrap' }}>
                   {/* Rating Summary */}
                   <div style={{ textAlign: 'center', minWidth: 120 }}>
                     <div style={{ fontFamily: 'Outfit', fontWeight: 900, fontSize: '3rem', color: '#0D1117' }}>
-                      {product.rating}
+                      {reviews.length > 0 ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : product.rating}
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: 2, marginBottom: 4 }}>
                       {Array.from({ length: 5 }, (_, i) => (
                         <Star key={i} size={18} fill={i < Math.floor(product.rating) ? '#F59E0B' : 'none'} color="#F59E0B" />
                       ))}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#8896B3' }}>{product.reviewCount.toLocaleString()} reviews</div>
+                    <div style={{ fontSize: '0.8rem', color: '#8896B3' }}>{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</div>
                   </div>
 
                   {/* Rating Bars */}
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
                     {[5, 4, 3, 2, 1].map((r) => {
-                      const pct = r === 5 ? 70 : r === 4 ? 20 : r === 3 ? 7 : r === 2 ? 2 : 1;
+                      const count = reviews.filter((rev) => rev.rating === r).length;
+                      const pct = reviews.length > 0 ? Math.round((count / reviews.length) * 100) : 0;
                       return (
                         <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
                           <span style={{ fontSize: '0.8rem', width: 12 }}>{r}</span>
@@ -473,44 +550,103 @@ export default function ProductDetailPage() {
                   </div>
                 </div>
 
-                {/* Sample Reviews */}
-                {[
-                  { name: 'Ankit M.', rating: 5, text: 'Amazing quality! Wore it for my morning run and it was super comfortable. The fabric is breathable and wicks away sweat really well. Will definitely buy more.', date: '15 Oct 2024', verified: true },
-                  { name: 'Sneha P.', rating: 4, text: 'Great product overall. Fits true to size. The color is exactly as shown. Shipping was a bit slow but worth the wait!', date: '2 Oct 2024', verified: true },
-                  { name: 'Rohit K.', rating: 5, text: 'Best sportswear I\'ve bought in years. The quality is premium and you can feel the difference from cheaper brands. Highly recommended!', date: '28 Sep 2024', verified: false },
-                ].map((review, i) => (
-                  <div key={i} style={{ padding: '20px 0', borderBottom: '1px solid #E2E8F8' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                        <div style={{
-                          width: 36, height: 36, borderRadius: '50%',
-                          background: 'linear-gradient(135deg, #1565C0, #FF6F00)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          color: 'white', fontWeight: 700, fontSize: '0.875rem'
-                        }}>
-                          {review.name.charAt(0)}
-                        </div>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.875rem', fontFamily: 'Outfit' }}>
-                            {review.name}
-                            {review.verified && (
-                              <span style={{ color: '#2ECC71', fontSize: '0.7rem', fontWeight: 500, marginLeft: 6 }}>
-                                ✓ Verified Purchase
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', gap: 2 }}>
-                            {Array.from({ length: 5 }, (_, i) => (
-                              <Star key={i} size={11} fill={i < review.rating ? '#F59E0B' : 'none'} color="#F59E0B" />
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                      <span style={{ fontSize: '0.75rem', color: '#8896B3' }}>{review.date}</span>
-                    </div>
-                    <p style={{ color: '#3D4A6B', fontSize: '0.875rem', lineHeight: 1.6 }}>{review.text}</p>
+                {/* Write a Review */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!isAuthenticated) {
+                      addNotification('info', 'Please sign in to post a review.');
+                      navigate('/login');
+                      return;
+                    }
+                    if (reviewComment.trim().length < 5) {
+                      addNotification('error', 'Please write at least 5 characters.');
+                      return;
+                    }
+                    setSubmittingReview(true);
+                    try {
+                      const res = (await productsAPI.addReview(product.id, { rating: reviewRating, comment: reviewComment })) as any;
+                      if (res?.success && res.data) {
+                        setReviews((prev) => [res.data, ...prev]);
+                        setReviewComment('');
+                        setReviewRating(5);
+                        addNotification('success', 'Thank you! Your review has been posted.');
+                      }
+                    } catch (err: any) {
+                      addNotification('error', err?.message || 'Could not post review.');
+                    } finally {
+                      setSubmittingReview(false);
+                    }
+                  }}
+                  style={{ background: '#F8FAFF', borderRadius: 16, padding: 18, border: '1px solid #E2E8F8', marginBottom: 24 }}
+                >
+                  <div style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.95rem', marginBottom: 10 }}>Write a Customer Review</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
+                      >
+                        <Star size={20} fill={star <= reviewRating ? '#F59E0B' : 'none'} color="#F59E0B" />
+                      </button>
+                    ))}
                   </div>
-                ))}
+                  <textarea
+                    className="form-input"
+                    rows={2}
+                    placeholder="Share your fit, fabric, and comfort experience..."
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    style={{ marginBottom: 10 }}
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={submittingReview}>
+                    {submittingReview ? 'Posting...' : 'Submit Review'}
+                  </button>
+                </form>
+
+                {reviews.length === 0 ? (
+                  <p style={{ color: '#64748B', fontSize: '0.9rem', textAlign: 'center', padding: '16px 0' }}>
+                    No reviews yet. Be the first to review {product.name}!
+                  </p>
+                ) : (
+                  reviews.map((review) => (
+                    <div key={review.id} style={{ padding: '18px 0', borderBottom: '1px solid #E2E8F8' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                          <div style={{
+                            width: 36, height: 36, borderRadius: '50%',
+                            background: 'linear-gradient(135deg, #1565C0, #FF6F00)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            color: 'white', fontWeight: 700, fontSize: '0.875rem'
+                          }}>
+                            {review.userName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.875rem', fontFamily: 'Outfit' }}>
+                              {review.userName}
+                              {review.verified && (
+                                <span style={{ color: '#2ECC71', fontSize: '0.7rem', fontWeight: 500, marginLeft: 6 }}>
+                                  ✓ Verified Purchase
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', gap: 2 }}>
+                              {Array.from({ length: 5 }, (_, i) => (
+                                <Star key={i} size={11} fill={i < review.rating ? '#F59E0B' : 'none'} color="#F59E0B" />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '0.75rem', color: '#8896B3' }}>
+                          {new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </span>
+                      </div>
+                      <p style={{ color: '#3D4A6B', fontSize: '0.875rem', lineHeight: 1.6 }}>{review.comment}</p>
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </div>

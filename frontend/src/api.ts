@@ -705,6 +705,98 @@ export const ordersAPI = {
       throw err;
     }
   },
+
+  getAdminOrders: async () => {
+    return apiFetch('/orders/admin/all');
+  },
+
+  updateOrderStatus: async (id: string, status: string, note?: string) => {
+    return apiFetch(`/orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, note }),
+    });
+  },
+
+  cancelOrder: async (id: string, reason?: string) => {
+    return apiFetch(`/orders/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+};
+
+// ── Products & Image Upload API (Cloudflare D1) ──
+async function compressImageToBase64(file: File): Promise<{ contentType: string; base64: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas unavailable'));
+        ctx.drawImage(img, 0, 0, width, height);
+        const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        const dataUrl = canvas.toDataURL(outType, 0.84);
+        const base64 = dataUrl.split(',')[1] || '';
+        resolve({ contentType: outType, base64 });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export const productsAPI = {
+  getAll: async () => apiFetch('/products'),
+  upsert: async (product: any) =>
+    apiFetch('/products', { method: 'POST', body: JSON.stringify(product) }),
+  delete: async (id: string) =>
+    apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  uploadImage: async (file: File): Promise<string> => {
+    const { contentType, base64 } = await compressImageToBase64(file);
+    const res = (await apiFetch<any>('/admin/upload-image', {
+      method: 'POST',
+      body: JSON.stringify({ contentType, base64 }),
+    }, 15000)) as any;
+    if (!res?.success || !res?.data?.url) {
+      throw new Error(res?.message || 'Image upload failed');
+    }
+    return res.data.url;
+  },
+  getReviews: async (productId: string) =>
+    apiFetch(`/products/${encodeURIComponent(productId)}/reviews`),
+  addReview: async (productId: string, data: { rating: number; comment: string }) =>
+    apiFetch(`/products/${encodeURIComponent(productId)}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};
+
+export const couponsAPI = {
+  getAll: async () => apiFetch('/coupons'),
+  upsert: async (coupon: any) => apiFetch('/coupons', { method: 'POST', body: JSON.stringify(coupon) }),
+  toggle: async (id: string, active: boolean) =>
+    apiFetch(`/coupons/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ active }) }),
+  delete: async (id: string) =>
+    apiFetch(`/coupons/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export const settingsAPI = {
+  get: async () => apiFetch('/settings'),
+  save: async (settings: Record<string, string>) =>
+    apiFetch('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 };
 
 // ── Cart API (Persistent Backend Sync) ──

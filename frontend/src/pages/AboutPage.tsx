@@ -123,8 +123,8 @@ export default function AboutPage() {
             gap: 20,
           }}>
             {[
-              { val: '50,000+', label: 'Athletes Geared Up', sub: 'Across 180+ Indian cities' },
-              { val: '99.4%', label: 'Positive Customer Rating', sub: 'Based on 12k+ reviews' },
+              { val: 'PAN India', label: 'Nationwide Delivery', sub: 'Fast tracked shipping across India' },
+              { val: '7 Days', label: 'Easy Size Exchange', sub: 'Hassle-free fit guarantee' },
               { val: '48 Hrs', label: 'Fast Dispatch Guarantee', sub: 'Direct from our Pune warehouse' },
               { val: '100%', label: 'Precision Indian Craft', sub: 'Tested for tropical durability' },
             ].map((stat, i) => (
@@ -365,7 +365,7 @@ export default function AboutPage() {
             Ready To Elevate Your Performance?
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.1rem', marginBottom: 32 }}>
-            Join 50,000+ athletes nationwide. Free shipping on all orders over ₹999 with 7-day hassle-free returns.
+            Free shipping on all orders over ₹999 with 7-day hassle-free returns.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
             <Link to="/products" className="btn btn-secondary btn-lg" style={{ background: '#FF6B35', color: 'white', border: 'none', fontWeight: 800 }}>

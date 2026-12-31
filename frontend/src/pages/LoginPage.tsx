@@ -12,7 +12,7 @@ type AuthTab = 'login' | 'register' | 'otp_login' | 'forgot_password';
 
 export default function LoginPage() {
   const [activeTab, setActiveTab] = useState<AuthTab>('login');
-  
+
   // Login form states
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -320,8 +320,8 @@ export default function LoginPage() {
     regPassword.length >= 8 && /[A-Z]/.test(regPassword) && /[0-9]/.test(regPassword)
       ? 'strong'
       : regPassword.length >= 6
-      ? 'medium'
-      : 'weak';
+        ? 'medium'
+        : 'weak';
   const regStrengthColor =
     regStrength === 'strong' ? '#22C55E' : regStrength === 'medium' ? '#F59E0B' : '#EF4444';
 
@@ -448,22 +448,22 @@ export default function LoginPage() {
               {adminNeeded
                 ? 'Authorized Access Required'
                 : activeTab === 'register'
-                ? 'Join the Sportika Family!'
-                : activeTab === 'forgot_password'
-                ? 'Reset Your Password'
-                : activeTab === 'otp_login'
-                ? 'Passwordless Instant Login'
-                : 'Engineered for Real Performance.'}
+                  ? 'Join the Sportika Family!'
+                  : activeTab === 'forgot_password'
+                    ? 'Reset Your Password'
+                    : activeTab === 'otp_login'
+                      ? 'Passwordless Instant Login'
+                      : 'Engineered for Real Performance.'}
             </h2>
 
             <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: 32 }}>
               {activeTab === 'register'
                 ? 'Create your free account today to enjoy 20% off your first sportswear order, live tracking, and seamless checkout.'
                 : activeTab === 'forgot_password'
-                ? 'Enter your registered email to receive an instant verification code and update your password securely.'
-                : activeTab === 'otp_login'
-                ? 'Experience fast 1-click authentication using a one-time verification code without passwords.'
-                : 'Sign in to access your saved order history, exclusive discounts, wishlist, and fast checkout.'}
+                  ? 'Enter your registered email to receive an instant verification code and update your password securely.'
+                  : activeTab === 'otp_login'
+                    ? 'Experience fast 1-click authentication using a one-time verification code without passwords.'
+                    : 'Sign in to access your saved order history, exclusive discounts, wishlist, and fast checkout.'}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -493,10 +493,10 @@ export default function LoginPage() {
                 {activeTab === 'register'
                   ? 'Create Account'
                   : activeTab === 'forgot_password'
-                  ? 'Reset Password'
-                  : activeTab === 'otp_login'
-                  ? 'Login via OTP'
-                  : 'Sign In'}
+                    ? 'Reset Password'
+                    : activeTab === 'otp_login'
+                      ? 'Login via OTP'
+                      : 'Sign In'}
               </h3>
               {activeTab === 'forgot_password' && (
                 <button

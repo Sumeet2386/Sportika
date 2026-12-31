@@ -333,27 +333,58 @@ async function syncUserRowToSheet(env: Env, ctx: ExecutionContext | undefined, u
   });
 }
 
-function priceOrder(items: any[], couponCode?: string | null) {
+async function priceOrder(db: D1Database, items: any[], couponCode?: string | null) {
   if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
     throw new Error('Invalid order items');
   }
+  let subtotal = 0;
   for (const item of items) {
     const qty = Number(item?.quantity);
-    const price = Number(item?.price);
     if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
       throw new Error('Invalid item quantity');
     }
-    if (!Number.isFinite(price) || price <= 0 || price > 1_000_000) {
+    let unitPrice = Number(item?.price);
+    const prodId = item?.productId || item?.product?.id;
+    if (prodId) {
+      const dbProd = await db.prepare('SELECT price FROM products WHERE id = ?').bind(String(prodId)).first<any>();
+      if (dbProd && Number.isFinite(Number(dbProd.price)) && Number(dbProd.price) > 0) {
+        unitPrice = Number(dbProd.price);
+        item.price = unitPrice;
+      }
+    }
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > 1_000_000) {
       throw new Error('Invalid item price');
     }
+    subtotal += unitPrice * qty;
   }
-  const subtotal = items.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
   const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : SHIPPING_FEE;
   const tax = Math.round(subtotal * GST_RATE);
   let discount = 0;
   const code = couponCode ? String(couponCode).toUpperCase().trim() : '';
   if (code) {
-    const coupon = COUPONS.find((c) => c.code === code && c.active);
+    const dbCoupon = await db.prepare('SELECT * FROM coupons WHERE UPPER(code) = ?').bind(code).first<any>();
+    let coupon: any = null;
+    if (dbCoupon) {
+      if (!dbCoupon.active) throw new Error(`Coupon "${code}" is currently inactive`);
+      if (dbCoupon.expires_at && new Date(dbCoupon.expires_at).getTime() < Date.now()) {
+        throw new Error(`Coupon "${code}" has expired`);
+      }
+      if (dbCoupon.usage_limit != null && Number(dbCoupon.used_count || 0) >= Number(dbCoupon.usage_limit)) {
+        throw new Error(`Coupon "${code}" has reached its usage limit`);
+      }
+      coupon = {
+        code: dbCoupon.code,
+        type: dbCoupon.type,
+        value: Number(dbCoupon.value),
+        minOrder: Number(dbCoupon.min_order || 0),
+        maxDiscount: dbCoupon.max_discount != null ? Number(dbCoupon.max_discount) : undefined,
+      };
+    } else {
+      const anyDbCoupons = await db.prepare('SELECT COUNT(*) as cnt FROM coupons').first<any>();
+      if (!anyDbCoupons || Number(anyDbCoupons.cnt) === 0) {
+        coupon = COUPONS.find((c) => c.code === code && c.active);
+      }
+    }
     if (!coupon) throw new Error(`Coupon "${code}" is invalid or expired`);
     if (subtotal < coupon.minOrder) throw new Error(`Coupon "${code}" needs a minimum subtotal of ₹${coupon.minOrder}`);
     discount = coupon.type === 'percentage' ? Math.round((subtotal * coupon.value) / 100) : coupon.value;
@@ -368,6 +399,89 @@ function priceOrder(items: any[], couponCode?: string | null) {
     total: Math.round(total * 100) / 100,
     couponCode: code || null,
   };
+}
+
+async function decrementD1ProductStock(db: D1Database, items: any[], couponCode?: string | null) {
+  for (const item of items || []) {
+    const prodId = item?.productId || item?.product?.id;
+    const qty = Math.max(1, Number(item?.quantity) || 1);
+    if (!prodId) continue;
+    await db.prepare('UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ?, updated_at = ? WHERE id = ?')
+      .bind(qty, qty, new Date().toISOString(), String(prodId)).run();
+  }
+  if (couponCode) {
+    await db.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE UPPER(code) = ?')
+      .bind(String(couponCode).toUpperCase().trim()).run();
+  }
+}
+
+async function finalizeVerifiedPaymentOrder(
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  payment: any,
+  razorpayOrderId: string,
+  razorpayPaymentId: string
+) {
+  const snap = JSON.parse(payment.checkout);
+  const orderId = genId();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO orders (id, order_number, user_id, items, address, payment, status, subtotal, discount, shipping, tax, total, coupon_code, coupon_discount, tracking, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    orderId, payment.order_number, payment.user_id, JSON.stringify(snap.items), JSON.stringify(snap.address),
+    JSON.stringify({ method: snap.method, status: 'paid', amount: snap.breakdown.total, razorpayOrderId, razorpayPaymentId, paidAt: now }),
+    snap.breakdown.subtotal, snap.breakdown.discount, snap.breakdown.shipping, snap.breakdown.tax, snap.breakdown.total,
+    snap.breakdown.couponCode, snap.breakdown.discount,
+    JSON.stringify([{ status: 'confirmed', label: 'Order Confirmed', description: `Paid via Razorpay (${razorpayPaymentId})`, timestamp: now, completed: true }]),
+    now, now
+  ).run();
+  await env.DB.prepare('UPDATE payments SET order_id = ? WHERE id = ?').bind(orderId, payment.id).run();
+  await decrementD1ProductStock(env.DB, snap.items, snap.breakdown.couponCode);
+
+  const userRow = payment.user_id
+    ? await env.DB.prepare('SELECT name, email FROM users WHERE id = ?').bind(payment.user_id).first<any>()
+    : null;
+  const customerEmail = snap.customer?.email || userRow?.email || '';
+  const customerName = snap.customer?.name || snap.address?.name || userRow?.name || 'Valued Athlete';
+
+  if (payment.user_id) {
+    await syncUserRowToSheet(env, ctx, payment.user_id, snap.address);
+  }
+  await syncToGoogleSheet(env, ctx, {
+    type: 'order',
+    data: {
+      order_number: payment.order_number,
+      user_id: payment.user_id || '',
+      customer_name: customerName,
+      customer_email: customerEmail,
+      items_summary: (snap.items || []).map((it: any) => `${it.name} x${it.quantity}`).join('; '),
+      subtotal: snap.breakdown.subtotal,
+      discount: snap.breakdown.discount,
+      shipping: snap.breakdown.shipping,
+      tax: snap.breakdown.tax,
+      total: snap.breakdown.total,
+      created_at: now,
+    },
+  });
+  if (customerEmail) {
+    await sendOrderInvoiceEmail(env, ctx, {
+      toEmail: customerEmail,
+      customerName,
+      orderNumber: payment.order_number,
+      items: snap.items,
+      address: snap.address,
+      paymentMethod: snap.method,
+      paymentId: razorpayPaymentId,
+      subtotal: snap.breakdown.subtotal,
+      discount: snap.breakdown.discount,
+      shipping: snap.breakdown.shipping,
+      tax: snap.breakdown.tax,
+      total: snap.breakdown.total,
+      createdAt: now,
+    });
+  }
+  return orderId;
 }
 
 const generateOrderNumber = () => `SPT-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
@@ -545,7 +659,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     if (!email) return errJson('Email address is required', 400);
     const cleanEmail = String(email).toLowerCase().trim();
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    await env.DB.prepare('INSERT OR REPLACE INTO otps (email, code, expires_at) VALUES (?, ?, ?)').bind(cleanEmail, code, Date.now() + 600000).run();
+    await env.DB.prepare('INSERT OR REPLACE INTO otps (email, code, expires_at, attempts) VALUES (?, ?, ?, 0)').bind(cleanEmail, code, Date.now() + 600000).run();
     await sendResendOtp(env, cleanEmail, code, cleanEmail.split('@')[0], 'login');
     return json({ success: true, message: `Verification code sent to ${cleanEmail}` });
   }
@@ -555,7 +669,17 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     if (!email || !code) return errJson('Email and verification code are required', 400);
     const cleanEmail = String(email).toLowerCase().trim();
     const stored = await env.DB.prepare('SELECT * FROM otps WHERE email = ?').bind(cleanEmail).first<any>();
-    if (!stored || Date.now() > Number(stored.expires_at) || stored.code !== String(code).trim()) {
+    if (!stored || Date.now() > Number(stored.expires_at)) {
+      if (stored) await env.DB.prepare('DELETE FROM otps WHERE email = ?').bind(cleanEmail).run();
+      return errJson('Invalid or expired verification code', 400);
+    }
+    if (stored.code !== String(code).trim()) {
+      const nextAttempts = Number(stored.attempts || 0) + 1;
+      if (nextAttempts >= 5) {
+        await env.DB.prepare('DELETE FROM otps WHERE email = ?').bind(cleanEmail).run();
+        return errJson('Too many invalid attempts. Please request a new verification code.', 429);
+      }
+      await env.DB.prepare('UPDATE otps SET attempts = ? WHERE email = ?').bind(nextAttempts, cleanEmail).run();
       return errJson('Invalid or expired verification code', 400);
     }
     await env.DB.prepare('DELETE FROM otps WHERE email = ?').bind(cleanEmail).run();
@@ -574,7 +698,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     const user = await env.DB.prepare('SELECT id, name, email FROM users WHERE email = ?').bind(cleanEmail).first<any>();
     if (!user) return errJson('No account found with this email address. Please register.', 404);
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    await env.DB.prepare('INSERT OR REPLACE INTO otps (email, code, expires_at) VALUES (?, ?, ?)').bind(cleanEmail, code, Date.now() + 600000).run();
+    await env.DB.prepare('INSERT OR REPLACE INTO otps (email, code, expires_at, attempts) VALUES (?, ?, ?, 0)').bind(cleanEmail, code, Date.now() + 600000).run();
     await sendResendOtp(env, cleanEmail, code, user.name || cleanEmail.split('@')[0], 'reset_password');
     return json({ success: true, message: `A 6-digit password reset code has been sent to ${cleanEmail}` });
   }
@@ -592,6 +716,12 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       return errJson('Reset code has expired. Please request a new code.', 400);
     }
     if (stored.code !== String(code).trim()) {
+      const nextAttempts = Number(stored.attempts || 0) + 1;
+      if (nextAttempts >= 5) {
+        await env.DB.prepare('DELETE FROM otps WHERE email = ?').bind(cleanEmail).run();
+        return errJson('Too many failed attempts. Please request a new reset code.', 429);
+      }
+      await env.DB.prepare('UPDATE otps SET attempts = ? WHERE email = ?').bind(nextAttempts, cleanEmail).run();
       return errJson('Invalid verification code. Please check and try again.', 400);
     }
     const user = await env.DB.prepare('SELECT id, name, email, phone, avatar, role FROM users WHERE email = ?').bind(cleanEmail).first<any>();
@@ -732,7 +862,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     if (!b.items?.length) return errJson('Order items are required', 400);
     let breakdown;
     try {
-      breakdown = priceOrder(b.items, b.couponCode);
+      breakdown = await priceOrder(env.DB, b.items, b.couponCode);
     } catch (e: any) {
       return errJson(e.message || 'Invalid order', 400);
     }
@@ -748,6 +878,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       breakdown.subtotal, breakdown.discount, breakdown.shipping, breakdown.tax, breakdown.total, breakdown.couponCode, breakdown.discount, b.notes || null, JSON.stringify(tracking), now, now
     ).run();
     const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first<any>();
+    await decrementD1ProductStock(env.DB, b.items, breakdown.couponCode);
     const u = await env.DB.prepare('SELECT name, email FROM users WHERE id = ?').bind(authUser.id).first<any>();
     await syncToGoogleSheet(env, ctx, {
       type: 'order',
@@ -835,6 +966,25 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     return json({ success: true, message: `Order updated to ${status}` });
   }
 
+  if (method === 'POST' && path.startsWith('/api/orders/') && path.endsWith('/cancel')) {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser) return errJson('Authentication required', 401);
+    const orderId = path.slice('/api/orders/'.length, -'/cancel'.length);
+    const { reason } = await body();
+    const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first<any>();
+    if (!o) return errJson('Order not found', 404);
+    if (o.user_id !== authUser.id && authUser.role !== 'admin') return errJson('Unauthorized', 403);
+    if (!['pending', 'confirmed'].includes(o.status)) {
+      return errJson('Order cannot be cancelled at this stage', 400);
+    }
+    const now = new Date().toISOString();
+    const tracking = JSON.parse(o.tracking || '[]');
+    tracking.push({ status: 'cancelled', label: 'Cancelled', description: reason || 'Cancelled at customer request', timestamp: now, completed: true });
+    await env.DB.prepare("UPDATE orders SET status = 'cancelled', tracking = ?, updated_at = ? WHERE id = ?")
+      .bind(JSON.stringify(tracking), now, orderId).run();
+    return json({ success: true, message: 'Order cancelled successfully' });
+  }
+
   // ── PAYMENT (Razorpay) ──
   if (method === 'GET' && path === '/api/payment/config') {
     const enabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_ID.includes('your_'));
@@ -848,7 +998,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     const authUser = await getAuthUser(req, env);
     const b = await body();
     try {
-      const breakdown = priceOrder(b.items || [], b.couponCode);
+      const breakdown = await priceOrder(env.DB, b.items || [], b.couponCode);
       const amount = Math.round(breakdown.total * 100);
       if (b.expectedTotal !== undefined && Math.round(Number(b.expectedTotal) * 100) !== amount) {
         return errJson(`Order total updated to ₹${breakdown.total}`, 409, { code: 'TOTAL_MISMATCH', data: { breakdown } });
@@ -899,8 +1049,6 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       return json({ success: true, data: { orderNumber: payment.order_number, razorpayOrderId: razorpay_order_id, razorpayPaymentId: payment.razorpay_payment_id, order } });
     }
 
-    const snap = JSON.parse(payment.checkout);
-    const orderId = genId();
     const now = new Date().toISOString();
     const lockRes = await env.DB.prepare("UPDATE payments SET status = 'paid', razorpay_payment_id = ?, razorpay_signature = ?, updated_at = ? WHERE id = ? AND status != 'paid'")
       .bind(razorpay_payment_id, razorpay_signature, now, payment.id).run();
@@ -910,40 +1058,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       return json({ success: true, data: { orderNumber: payment.order_number, razorpayOrderId: razorpay_order_id, razorpayPaymentId: latest?.razorpay_payment_id, order } });
     }
 
-    await env.DB.prepare(
-      `INSERT INTO orders (id, order_number, user_id, items, address, payment, status, subtotal, discount, shipping, tax, total, coupon_code, coupon_discount, tracking, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(
-      orderId, payment.order_number, payment.user_id, JSON.stringify(snap.items), JSON.stringify(snap.address),
-      JSON.stringify({ method: snap.method, status: 'paid', amount: snap.breakdown.total, razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id, paidAt: now }),
-      snap.breakdown.subtotal, snap.breakdown.discount, snap.breakdown.shipping, snap.breakdown.tax, snap.breakdown.total,
-      snap.breakdown.couponCode, snap.breakdown.discount,
-      JSON.stringify([{ status: 'confirmed', label: 'Order Confirmed', description: `Paid via Razorpay (${razorpay_payment_id})`, timestamp: now, completed: true }]),
-      now, now
-    ).run();
-    await env.DB.prepare('UPDATE payments SET order_id = ? WHERE id = ?').bind(orderId, payment.id).run();
-    if (payment.user_id) {
-      await syncUserRowToSheet(env, ctx, payment.user_id, snap.address);
-    }
-    const customerEmail = snap.customer?.email || (payment.user_id ? (await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(payment.user_id).first<any>())?.email : '');
-    if (customerEmail) {
-      await syncUserRowToSheet(env, ctx, authUser.id, b.address);
-    await sendOrderInvoiceEmail(env, ctx, {
-        toEmail: customerEmail,
-        customerName: snap.customer?.name || snap.address?.name || 'Valued Athlete',
-        orderNumber: payment.order_number,
-        items: snap.items,
-        address: snap.address,
-        paymentMethod: snap.method,
-        paymentId: razorpay_payment_id,
-        subtotal: snap.breakdown.subtotal,
-        discount: snap.breakdown.discount,
-        shipping: snap.breakdown.shipping,
-        tax: snap.breakdown.tax,
-        total: snap.breakdown.total,
-        createdAt: now,
-      });
-    }
+    const orderId = await finalizeVerifiedPaymentOrder(env, ctx, payment, razorpay_order_id, razorpay_payment_id);
     const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first<any>();
     return json({ success: true, data: { orderNumber: payment.order_number, razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id, order } });
   }
@@ -977,20 +1092,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
           const lockRes = await env.DB.prepare("UPDATE payments SET status = 'paid', razorpay_payment_id = ?, updated_at = ? WHERE id = ? AND status != 'paid'")
             .bind(captured.id, now, payment.id).run();
           if (lockRes.meta.changes) {
-            const snap = JSON.parse(payment.checkout);
-            const orderId = genId();
-            await env.DB.prepare(
-              `INSERT INTO orders (id, order_number, user_id, items, address, payment, status, subtotal, discount, shipping, tax, total, coupon_code, coupon_discount, tracking, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            ).bind(
-              orderId, payment.order_number, payment.user_id, JSON.stringify(snap.items), JSON.stringify(snap.address),
-              JSON.stringify({ method: snap.method, status: 'paid', amount: snap.breakdown.total, razorpayOrderId: razorpay_order_id, razorpayPaymentId: captured.id, paidAt: now }),
-              snap.breakdown.subtotal, snap.breakdown.discount, snap.breakdown.shipping, snap.breakdown.tax, snap.breakdown.total,
-              snap.breakdown.couponCode, snap.breakdown.discount,
-              JSON.stringify([{ status: 'confirmed', label: 'Order Confirmed', description: `Paid via Razorpay (${captured.id})`, timestamp: now, completed: true }]),
-              now, now
-            ).run();
-            await env.DB.prepare('UPDATE payments SET order_id = ? WHERE id = ?').bind(orderId, payment.id).run();
+            await finalizeVerifiedPaymentOrder(env, ctx, payment, razorpay_order_id, captured.id);
           }
         }
       }
@@ -1015,24 +1117,231 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
         const lockRes = await env.DB.prepare("UPDATE payments SET status = 'paid', razorpay_payment_id = ?, updated_at = ? WHERE id = ? AND status != 'paid'")
           .bind(entity.id, now, payment.id).run();
         if (lockRes.meta.changes) {
-          const snap = JSON.parse(payment.checkout);
-          const orderId = genId();
-          await env.DB.prepare(
-            `INSERT INTO orders (id, order_number, user_id, items, address, payment, status, subtotal, discount, shipping, tax, total, coupon_code, coupon_discount, tracking, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          ).bind(
-            orderId, payment.order_number, payment.user_id, JSON.stringify(snap.items), JSON.stringify(snap.address),
-            JSON.stringify({ method: snap.method, status: 'paid', amount: snap.breakdown.total, razorpayOrderId: entity.order_id, razorpayPaymentId: entity.id, paidAt: now }),
-            snap.breakdown.subtotal, snap.breakdown.discount, snap.breakdown.shipping, snap.breakdown.tax, snap.breakdown.total,
-            snap.breakdown.couponCode, snap.breakdown.discount,
-            JSON.stringify([{ status: 'confirmed', label: 'Order Confirmed', description: `Paid via Razorpay (${entity.id})`, timestamp: now, completed: true }]),
-            now, now
-          ).run();
-          await env.DB.prepare('UPDATE payments SET order_id = ? WHERE id = ?').bind(orderId, payment.id).run();
+          await finalizeVerifiedPaymentOrder(env, ctx, payment, entity.order_id, entity.id);
         }
       }
     }
     return json({ success: true });
+  }
+
+  // ── PRODUCTS & UPLOADED IMAGES (D1) ──
+  if (method === 'GET' && path === '/api/products') {
+    const { results } = await env.DB.prepare('SELECT * FROM products WHERE active = 1 ORDER BY created_at DESC').all();
+    return json({
+      success: true,
+      data: results.map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        brand: p.brand || 'Sportika',
+        description: p.description || '',
+        category: p.category || 'men',
+        subcategory: p.subcategory || 'tshirts',
+        sport: p.sport || 'Training',
+        images: JSON.parse(p.images || '[]'),
+        price: Number(p.price) || 0,
+        originalPrice: Number(p.original_price) || 0,
+        discount: Number(p.discount) || 0,
+        sizes: JSON.parse(p.sizes || '[]'),
+        colors: JSON.parse(p.colors || '[]'),
+        rating: Number(p.rating) || 4.8,
+        reviewCount: Number(p.review_count) || 0,
+        stock: Number(p.stock) || 0,
+        sold: Number(p.sold) || 0,
+        tags: JSON.parse(p.tags || '[]'),
+        featured: Boolean(p.featured),
+        newArrival: Boolean(p.new_arrival),
+        bestseller: Boolean(p.bestseller),
+        active: Boolean(p.active),
+        createdAt: p.created_at,
+      })),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/products') {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const p = await body();
+    if (!p?.id || !p?.name) return errJson('Product id and name are required', 400);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT OR REPLACE INTO products (id, name, slug, brand, description, category, subcategory, sport, images, price, original_price, discount, sizes, colors, rating, review_count, stock, sold, tags, featured, new_arrival, bestseller, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      String(p.id), String(p.name), String(p.slug || p.id), String(p.brand || 'Sportika'), String(p.description || ''),
+      String(p.category || 'men'), String(p.subcategory || 'tshirts'), String(p.sport || 'Training'),
+      JSON.stringify(p.images || []), Number(p.price) || 0, Number(p.originalPrice) || Number(p.price) || 0, Number(p.discount) || 0,
+      JSON.stringify(p.sizes || []), JSON.stringify(p.colors || []),
+      Number(p.rating) || 4.8, Number(p.reviewCount) || 0, Number(p.stock) || 0, Number(p.sold) || 0,
+      JSON.stringify(p.tags || []), p.featured ? 1 : 0, p.newArrival ? 1 : 0, p.bestseller ? 1 : 0, p.active === false ? 0 : 1,
+      String(p.createdAt || now), now
+    ).run();
+    return json({ success: true, data: p });
+  }
+
+  if (method === 'DELETE' && path.startsWith('/api/products/')) {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const id = decodeURIComponent(path.slice('/api/products/'.length));
+    await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id).run();
+    return json({ success: true });
+  }
+
+  if (method === 'POST' && path === '/api/admin/upload-image') {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const { contentType, base64 } = await body();
+    if (!contentType || !base64 || typeof base64 !== 'string') return errJson('Image data is required', 400);
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(contentType)) return errJson('Unsupported image type', 400);
+    if (base64.length > 2_000_000) return errJson('Compressed image is too large (max ~1.5 MB)', 413);
+    const imgId = genId();
+    await env.DB.prepare('INSERT INTO product_images (id, content_type, data, created_at) VALUES (?, ?, ?, ?)')
+      .bind(imgId, contentType, base64, new Date().toISOString()).run();
+    return json({ success: true, data: { url: `/api/images/${imgId}` } }, 201);
+  }
+
+  if (method === 'GET' && path.startsWith('/api/images/')) {
+    const imgId = decodeURIComponent(path.slice('/api/images/'.length));
+    const row = await env.DB.prepare('SELECT content_type, data FROM product_images WHERE id = ?').bind(imgId).first<any>();
+    if (!row) return errJson('Image not found', 404);
+    const bin = atob(row.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': row.content_type,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        ...corsHeaders(req, env),
+      },
+    });
+  }
+
+  // ── REVIEWS, COUPONS & STORE SETTINGS (D1) ──
+  if (method === 'GET' && path.startsWith('/api/products/') && path.endsWith('/reviews')) {
+    const productId = decodeURIComponent(path.slice('/api/products/'.length, -'/reviews'.length));
+    const { results } = await env.DB.prepare('SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC LIMIT 50').bind(productId).all();
+    return json({
+      success: true,
+      data: results.map((r: any) => ({
+        id: r.id,
+        productId: r.product_id,
+        userName: r.user_name,
+        rating: Number(r.rating),
+        comment: r.comment,
+        verified: Boolean(r.verified),
+        createdAt: r.created_at,
+      })),
+    });
+  }
+
+  if (method === 'POST' && path.startsWith('/api/products/') && path.endsWith('/reviews')) {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser) return errJson('Please sign in to submit a review', 401);
+    const productId = decodeURIComponent(path.slice('/api/products/'.length, -'/reviews'.length));
+    const { rating, comment } = await body();
+    const numRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
+    if (!comment || String(comment).trim().length < 5) return errJson('Review comment must be at least 5 characters', 400);
+    const u = await env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(authUser.id).first<any>();
+    const { results: userOrders } = await env.DB.prepare("SELECT items FROM orders WHERE user_id = ? AND status != 'cancelled'").bind(authUser.id).all();
+    const verified = userOrders.some((o: any) => {
+      try {
+        return JSON.parse(o.items || '[]').some((it: any) => String(it.productId || it.product?.id) === productId);
+      } catch {
+        return false;
+      }
+    });
+    const revId = genId();
+    const now = new Date().toISOString();
+    const userName = u?.name || authUser.email.split('@')[0];
+    await env.DB.prepare(
+      'INSERT INTO reviews (id, product_id, user_id, user_name, rating, comment, verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(revId, productId, authUser.id, userName, numRating, String(comment).trim(), verified ? 1 : 0, now).run();
+    const agg = await env.DB.prepare('SELECT AVG(rating) as avg_r, COUNT(*) as cnt FROM reviews WHERE product_id = ?').bind(productId).first<any>();
+    if (agg) {
+      await env.DB.prepare('UPDATE products SET rating = ?, review_count = ? WHERE id = ?')
+        .bind(Math.round(Number(agg.avg_r || numRating) * 10) / 10, Number(agg.cnt || 1), productId).run();
+    }
+    return json({
+      success: true,
+      data: { id: revId, productId, userName, rating: numRating, comment: String(comment).trim(), verified, createdAt: now },
+    }, 201);
+  }
+
+  if (method === 'GET' && path === '/api/coupons') {
+    const authUser = await getAuthUser(req, env);
+    const isAdmin = authUser?.role === 'admin';
+    const { results } = await env.DB.prepare(isAdmin ? 'SELECT * FROM coupons ORDER BY created_at DESC' : 'SELECT * FROM coupons WHERE active = 1 ORDER BY created_at DESC').all();
+    return json({
+      success: true,
+      data: results.map((c: any) => ({
+        id: c.id,
+        code: c.code,
+        type: c.type,
+        value: Number(c.value),
+        minOrder: Number(c.min_order || 0),
+        maxDiscount: c.max_discount != null ? Number(c.max_discount) : undefined,
+        usageLimit: Number(c.usage_limit || 500),
+        usedCount: Number(c.used_count || 0),
+        expiresAt: c.expires_at || '2027-12-31',
+        active: Boolean(c.active),
+      })),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/coupons') {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const c = await body();
+    if (!c?.code || !c?.value) return errJson('Coupon code and value are required', 400);
+    const id = c.id || genId();
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT OR REPLACE INTO coupons (id, code, type, value, min_order, max_discount, usage_limit, used_count, expires_at, active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      String(id), String(c.code).toUpperCase().trim(), c.type === 'fixed' ? 'fixed' : 'percentage', Number(c.value),
+      Number(c.minOrder || 0), c.maxDiscount != null ? Number(c.maxDiscount) : null, Number(c.usageLimit || 500),
+      Number(c.usedCount || 0), c.expiresAt || '2027-12-31', c.active === false ? 0 : 1, now
+    ).run();
+    return json({ success: true, data: { ...c, id, code: String(c.code).toUpperCase().trim() } }, 201);
+  }
+
+  if (method === 'PATCH' && path.startsWith('/api/coupons/')) {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const id = decodeURIComponent(path.slice('/api/coupons/'.length));
+    const { active } = await body();
+    await env.DB.prepare('UPDATE coupons SET active = ? WHERE id = ?').bind(active ? 1 : 0, id).run();
+    return json({ success: true });
+  }
+
+  if (method === 'DELETE' && path.startsWith('/api/coupons/')) {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const id = decodeURIComponent(path.slice('/api/coupons/'.length));
+    await env.DB.prepare('DELETE FROM coupons WHERE id = ?').bind(id).run();
+    return json({ success: true });
+  }
+
+  if (method === 'GET' && path === '/api/settings') {
+    const { results } = await env.DB.prepare('SELECT key, value FROM store_settings').all();
+    const out: Record<string, string> = {};
+    for (const r of results as any[]) out[r.key] = r.value;
+    return json({ success: true, data: out });
+  }
+
+  if (method === 'PUT' && path === '/api/settings') {
+    const authUser = await getAuthUser(req, env);
+    if (!authUser || authUser.role !== 'admin') return errJson('Admin access required', 403);
+    const data = await body();
+    const now = new Date().toISOString();
+    for (const [k, v] of Object.entries(data || {})) {
+      if (typeof v === 'string' || typeof v === 'number') {
+        await env.DB.prepare('INSERT OR REPLACE INTO store_settings (key, value, updated_at) VALUES (?, ?, ?)').bind(k, String(v), now).run();
+      }
+    }
+    return json({ success: true, message: 'Store settings saved!' });
   }
 
   // ── ADMIN ──
