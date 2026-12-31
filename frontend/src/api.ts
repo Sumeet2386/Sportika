@@ -799,6 +799,10 @@ export const settingsAPI = {
     apiFetch('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 };
 
+export const adminUsersAPI = {
+  getAll: async () => apiFetch('/admin/users'),
+};
+
 // ── Cart API (Persistent Backend Sync) ──
 export const cartAPI = {
   getCart: async () => {

@@ -7,7 +7,7 @@ import {
   ArrowUpRight, ArrowDownRight, Menu, X, Check, AlertTriangle, Printer, ExternalLink, Upload, Loader2
 } from 'lucide-react';
 import { useAuthStore, useProductStore, useOrderStore, useCouponStore, useUIStore } from '../store';
-import { productsAPI, settingsAPI } from '../api';
+import { productsAPI, settingsAPI, adminUsersAPI } from '../api';
 import type { Product, Order, OrderStatus, Coupon } from '../types';
 
 type AdminTab = 'dashboard' | 'products' | 'orders' | 'customers' | 'coupons' | 'settings';
@@ -31,6 +31,16 @@ export default function AdminDashboard() {
     hub: 'Plot 42, Sportika Logistics Park, Pune 411001',
   });
   const [savingSettings, setSavingSettings] = useState(false);
+  const [adminCustomers, setAdminCustomers] = useState<Array<{
+    id: string;
+    name: string;
+    email: string;
+    phone?: string;
+    role: string;
+    created_at: string;
+    order_count: number;
+    total_spent: number;
+  }>>([]);
 
   useEffect(() => {
     void fetchOrders(true);
@@ -38,6 +48,11 @@ export default function AdminDashboard() {
     settingsAPI.get().then((res: any) => {
       if (res?.success && res.data && Object.keys(res.data).length > 0) {
         setStoreSettings((prev) => ({ ...prev, ...res.data }));
+      }
+    }).catch(() => {});
+    adminUsersAPI.getAll().then((res: any) => {
+      if (res?.success && Array.isArray(res.data)) {
+        setAdminCustomers(res.data);
       }
     }).catch(() => {});
   }, [fetchOrders, fetchCoupons]);
@@ -107,9 +122,9 @@ export default function AdminDashboard() {
     const totalRev = orders.reduce((sum, o) => (o.status !== 'cancelled' ? sum + o.total : sum), 0);
     const totalOrdersCount = orders.length;
     const lowStockCount = products.filter((p) => p.stock < 20).length;
-    const uniqueCustomers = new Set(
-      orders.map((o) => o.userId || o.address?.phone || o.address?.name).filter(Boolean)
-    ).size;
+    const uniqueCustomers = adminCustomers.length > 0
+      ? adminCustomers.filter((u) => u.role !== 'admin').length
+      : new Set(orders.map((o) => o.userId || o.address?.phone || o.address?.name).filter(Boolean)).size;
     return {
       revenue: totalRev,
       orders: totalOrdersCount,
@@ -117,7 +132,7 @@ export default function AdminDashboard() {
       products: products.length,
       lowStock: lowStockCount,
     };
-  }, [orders, products]);
+  }, [orders, products, adminCustomers]);
 
   const toggleProductSize = (size: string) => {
     setProductForm((f) => ({
@@ -755,39 +770,19 @@ export default function AdminDashboard() {
                   <th>Phone</th>
                   <th>Total Orders</th>
                   <th>Total Spend</th>
-                  <th>City</th>
+                  <th>Joined</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.length === 0 ? (
+                {adminCustomers.length === 0 ? (
                   <tr>
                     <td colSpan={6} style={{ textAlign: 'center', padding: '32px 16px', color: '#64748B' }}>
-                      No customer orders yet. Real customers will appear here automatically as orders are placed.
+                      No registered customers yet.
                     </td>
                   </tr>
                 ) : (
-                  Array.from(
-                    orders.reduce((map, o) => {
-                      const key = o.userId || o.address?.phone || o.address?.name || o.orderNumber;
-                      const prev = map.get(key);
-                      if (prev) {
-                        prev.orders += 1;
-                        prev.spent += o.status !== 'cancelled' ? o.total : 0;
-                      } else {
-                        map.set(key, {
-                          key,
-                          name: o.address?.name || 'Customer',
-                          email: o.userId || '-',
-                          phone: o.address?.phone || '-',
-                          orders: 1,
-                          spent: o.status !== 'cancelled' ? o.total : 0,
-                          city: o.address?.city || '-',
-                        });
-                      }
-                      return map;
-                    }, new Map<string, { key: string; name: string; email: string; phone: string; orders: number; spent: number; city: string }>())
-                  ).map(([, c]) => (
-                    <tr key={c.key}>
+                  adminCustomers.map((c) => (
+                    <tr key={c.id}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <div style={{
@@ -796,16 +791,21 @@ export default function AdminDashboard() {
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             color: 'white', fontWeight: 700, fontSize: '0.85rem'
                           }}>
-                            {c.name.charAt(0)}
+                            {(c.name || c.email).charAt(0).toUpperCase()}
                           </div>
-                          <span style={{ fontWeight: 700, color: '#0F172A' }}>{c.name}</span>
+                          <div>
+                            <span style={{ fontWeight: 700, color: '#0F172A' }}>{c.name}</span>
+                            {c.role === 'admin' && (
+                              <span style={{ marginLeft: 6, fontSize: '0.68rem', fontWeight: 700, background: '#EFF6FF', color: '#1565C0', padding: '2px 6px', borderRadius: 6 }}>ADMIN</span>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td>{c.email}</td>
-                      <td>{c.phone}</td>
-                      <td style={{ fontWeight: 700 }}>{c.orders} {c.orders === 1 ? 'order' : 'orders'}</td>
-                      <td style={{ fontWeight: 800, color: '#1565C0' }}>₹{c.spent.toLocaleString('en-IN')}</td>
-                      <td>{c.city}</td>
+                      <td>{c.phone || '-'}</td>
+                      <td style={{ fontWeight: 700 }}>{Number(c.order_count || 0)} {Number(c.order_count || 0) === 1 ? 'order' : 'orders'}</td>
+                      <td style={{ fontWeight: 800, color: '#1565C0' }}>₹{Number(c.total_spent || 0).toLocaleString('en-IN')}</td>
+                      <td>{c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</td>
                     </tr>
                   ))
                 )}
