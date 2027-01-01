@@ -96,7 +96,7 @@ export default function AdminDashboard() {
       { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, images: [] },
       { name: 'Black', hex: '#111111', stock: 25, images: [] },
     ] as Array<{ name: string; hex: string; stock: number; images: string[] }>,
-    image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
+    images: ['https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80'] as string[],
     description: 'High-performance athletic apparel with moisture-wicking technology.',
     featured: false,
   });
@@ -183,8 +183,12 @@ export default function AdminDashboard() {
     });
 
     const mergedImages = Array.from(
-      new Set([productForm.image, ...formattedColors.map((c) => c.image).filter(Boolean) as string[]].filter(Boolean))
+      new Set([...productForm.images, ...formattedColors.flatMap((c) => c.images || [])].filter(Boolean))
     );
+    if (mergedImages.length === 0) {
+      addNotification('error', 'Please upload or add at least one product image');
+      return;
+    }
 
     if (editingProduct) {
       updateProduct(editingProduct.id, {
@@ -244,7 +248,7 @@ export default function AdminDashboard() {
         stock: c.stock,
         images: c.images?.length ? c.images : (c.image ? [c.image] : []),
       })),
-      image: p.images[0] || '',
+      images: (p.images || []).filter(Boolean),
       description: p.description,
       featured: p.featured,
     });
@@ -551,7 +555,7 @@ export default function AdminDashboard() {
                       { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, images: [] },
                       { name: 'Black', hex: '#111111', stock: 25, images: [] },
                     ],
-                    image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
+                    images: ['https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80'],
                     description: 'Engineered with quick-dry breathable performance fabric.',
                     featured: false,
                   });
@@ -1383,8 +1387,8 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Product Image (Upload or URL)</label>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+                  <label className="form-label">Product Images ({productForm.images.length}) — Upload Multiple or Add URL</label>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
                     <label
                       style={{
                         display: 'inline-flex',
@@ -1402,24 +1406,31 @@ export default function AdminDashboard() {
                       }}
                     >
                       {uploadingImage ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : <Upload size={15} />}
-                      <span>{uploadingImage ? 'Uploading...' : 'Upload Image File'}</span>
+                      <span>{uploadingImage ? 'Uploading...' : 'Upload Image Files'}</span>
                       <input
                         type="file"
+                        multiple
                         accept="image/png,image/jpeg,image/webp,image/gif"
                         style={{ display: 'none' }}
                         disabled={uploadingImage}
                         onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          if (file.size > 5 * 1024 * 1024) {
-                            addNotification('error', 'Image must be smaller than 5 MB.');
+                          const files = Array.from(e.target.files || []);
+                          if (files.length === 0) return;
+                          const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+                          if (oversized) {
+                            addNotification('error', `${oversized.name} is larger than 5 MB.`);
+                            e.target.value = '';
                             return;
                           }
                           setUploadingImage(true);
                           try {
-                            const uploadedUrl = await productsAPI.uploadImage(file);
-                            setProductForm((f) => ({ ...f, image: uploadedUrl }));
-                            addNotification('success', 'Product image uploaded!');
+                            const uploadedUrls: string[] = [];
+                            for (const file of files) {
+                              const uploadedUrl = await productsAPI.uploadImage(file);
+                              uploadedUrls.push(uploadedUrl);
+                            }
+                            setProductForm((f) => ({ ...f, images: [...f.images, ...uploadedUrls] }));
+                            addNotification('success', `${uploadedUrls.length} product image(s) added!`);
                           } catch (err: any) {
                             addNotification('error', err?.message || 'Image upload failed.');
                           } finally {
@@ -1429,20 +1440,90 @@ export default function AdminDashboard() {
                         }}
                       />
                     </label>
-                    <span style={{ fontSize: '0.75rem', color: '#64748B' }}>PNG, JPG, WEBP up to 5 MB</span>
+                    <span style={{ fontSize: '0.75rem', color: '#64748B' }}>Select one or multiple (PNG, JPG, WEBP up to 5 MB each)</span>
                   </div>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={productForm.image}
-                    onChange={(e) => setProductForm((f) => ({ ...f, image: e.target.value }))}
-                    placeholder="https://..."
-                    required
-                  />
-                  {productForm.image && (
-                    <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <img src={productForm.image} alt="Preview" style={{ width: 50, height: 50, borderRadius: 8, objectFit: 'cover' }} />
-                      <span style={{ fontSize: '0.75rem', color: '#64748B' }}>Live Image Preview</span>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Paste image URL & press Enter to add"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const val = e.currentTarget.value.trim();
+                          if (!val) return;
+                          setProductForm((f) => ({ ...f, images: [...f.images, val] }));
+                          e.currentTarget.value = '';
+                        }
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={(e) => {
+                        const input = e.currentTarget.previousElementSibling as HTMLInputElement | null;
+                        const val = input?.value.trim();
+                        if (!val || !input) return;
+                        setProductForm((f) => ({ ...f, images: [...f.images, val] }));
+                        input.value = '';
+                      }}
+                      style={{ whiteSpace: 'nowrap' }}
+                    >
+                      + Add URL
+                    </button>
+                  </div>
+                  {productForm.images.length > 0 && (
+                    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      {productForm.images.map((imgUrl, idx) => (
+                        <div key={`${imgUrl}-${idx}`} style={{ position: 'relative', width: 64, height: 64 }}>
+                          <img
+                            src={imgUrl}
+                            alt={`Product ${idx + 1}`}
+                            style={{ width: '100%', height: '100%', borderRadius: 10, objectFit: 'cover', border: idx === 0 ? '2px solid #1565C0' : '1px solid #CBD5E1' }}
+                          />
+                          <span style={{
+                            position: 'absolute',
+                            bottom: 2,
+                            left: 2,
+                            background: idx === 0 ? '#1565C0' : 'rgba(15,23,42,0.72)',
+                            color: 'white',
+                            fontSize: '0.6rem',
+                            fontWeight: 700,
+                            padding: '1px 5px',
+                            borderRadius: 4,
+                          }}>
+                            {idx === 0 ? 'Main' : `#${idx + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductForm((f) => ({ ...f, images: f.images.filter((_, i) => i !== idx) }))
+                            }
+                            style={{
+                              position: 'absolute',
+                              top: -6,
+                              right: -6,
+                              width: 20,
+                              height: 20,
+                              borderRadius: '50%',
+                              background: '#DC2626',
+                              color: 'white',
+                              border: 'none',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              lineHeight: 1,
+                            }}
+                            title="Remove image"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
