@@ -246,17 +246,6 @@ export default function HomePage() {
                     </div>
                   </div>
                 </div>
-
-                {/* Slide badge */}
-                <div className="hero-slide-badge" style={{
-                  position: 'absolute', top: 36, right: 40, zIndex: 10,
-                  background: s.badge.color, color: 'white',
-                  fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.95rem',
-                  padding: '10px 22px', borderRadius: 50,
-                  boxShadow: `0 6px 20px ${s.badge.color}60`,
-                }}>
-                  {s.badge.text}
-                </div>
               </div>
             ))}
           </div>
