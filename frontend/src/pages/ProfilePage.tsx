@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { User, MapPin, Lock, Bell, ChevronRight, Edit3, Plus, Trash2, Check, X, ShieldCheck, LocateFixed, Loader2 } from 'lucide-react';
 import { detectCurrentAddress } from '../lib/geolocation';
 import { useAuthStore, useUIStore } from '../store';
+import { isValidPhone, isValidPincode, normalizeIndianPhone } from '../utils/validation';
 import type { Address } from '../types';
 
 type Tab = 'profile' | 'addresses' | 'password' | 'notifications';
@@ -40,7 +41,18 @@ export default function ProfilePage() {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    updateUser({ name: form.name, phone: form.phone });
+    if (!form.name.trim()) {
+      addNotification('error', 'Please enter your full name.');
+      return;
+    }
+    if (form.phone.trim() && !isValidPhone(form.phone)) {
+      addNotification('error', 'Please enter a valid 10-digit mobile number (starting with 6-9).');
+      return;
+    }
+    updateUser({
+      name: form.name.trim(),
+      phone: form.phone.trim() ? normalizeIndianPhone(form.phone) : '',
+    });
     addNotification('success', 'Profile updated successfully!');
   };
 
@@ -94,16 +106,39 @@ export default function ProfilePage() {
 
   const handleSaveAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addrForm.line1.trim() || !addrForm.city.trim() || !addrForm.pincode.trim()) {
-      addNotification('error', 'Please fill in address line, city, and pincode.');
+    if (!addrForm.name.trim()) {
+      addNotification('error', 'Please enter the recipient full name.');
+      return;
+    }
+    if (!isValidPhone(addrForm.phone)) {
+      addNotification('error', 'Please enter a valid 10-digit mobile number (starting with 6-9).');
+      return;
+    }
+    if (!addrForm.line1.trim() || !addrForm.city.trim()) {
+      addNotification('error', 'Please fill in street address and city.');
+      return;
+    }
+    if (!isValidPincode(addrForm.pincode)) {
+      addNotification('error', 'Please enter a valid 6-digit PIN code.');
       return;
     }
 
+    const cleanedAddr = {
+      ...addrForm,
+      name: addrForm.name.trim(),
+      phone: normalizeIndianPhone(addrForm.phone),
+      line1: addrForm.line1.trim(),
+      line2: (addrForm.line2 || '').trim(),
+      city: addrForm.city.trim(),
+      state: addrForm.state.trim(),
+      pincode: addrForm.pincode.trim(),
+    };
+
     if (editingAddressId) {
-      updateAddress(editingAddressId, addrForm);
+      updateAddress(editingAddressId, cleanedAddr);
       addNotification('success', 'Address updated successfully!');
     } else {
-      addAddress(addrForm);
+      addAddress(cleanedAddr);
       addNotification('success', 'New address added to your address book!');
     }
     setIsAddressModalOpen(false);

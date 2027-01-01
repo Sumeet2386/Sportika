@@ -5,6 +5,7 @@ import {
   Database, ShieldCheck, ArrowRight, RefreshCw, X, KeyRound, Sparkles
 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '../store';
+import { isValidEmail, isValidPhone, normalizeIndianPhone } from '../utils/validation';
 import { authAPI, checkAPIHealth } from '../api';
 import { GoogleAuthButton } from '../components/GoogleAuthModal';
 
@@ -39,8 +40,16 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!form.name || !form.email || !form.password) {
+    if (!form.name.trim() || !form.email.trim() || !form.password) {
       setError('Please fill in all required fields.');
+      return;
+    }
+    if (!isValidEmail(form.email)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (form.phone.trim() && !isValidPhone(form.phone)) {
+      setError('Please enter a valid 10-digit mobile number (starting with 6-9).');
       return;
     }
     if (form.password.length < 6) {
@@ -58,7 +67,7 @@ export default function RegisterPage() {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
-        phone: form.phone ? form.phone.trim() : undefined,
+        phone: form.phone.trim() ? normalizeIndianPhone(form.phone) : undefined,
       }) as any;
 
       if (result.success) {

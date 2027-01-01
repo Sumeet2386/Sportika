@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { detectCurrentAddress } from '../lib/geolocation';
 import { useCartStore, useAuthStore, useOrderStore, useProductStore, useUIStore, useCouponStore } from '../store';
+import { isValidPhone, isValidPincode, normalizeIndianPhone } from '../utils/validation';
 import { ApiError, ordersAPI, paymentAPI } from '../api';
 import type { PriceBreakdown } from '../api';
 import { loadRazorpayCheckout } from '../lib/razorpayCheckout';
@@ -185,11 +186,28 @@ export default function CheckoutPage() {
 
   const handleAddNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAddr.name || !newAddr.phone || !newAddr.line1 || !newAddr.city || !newAddr.pincode) {
+    if (!newAddr.name.trim() || !newAddr.line1.trim() || !newAddr.city.trim()) {
       addNotification('error', 'Please fill in all required address fields.');
       return;
     }
-    const created = addAddress(newAddr);
+    if (!isValidPhone(newAddr.phone)) {
+      addNotification('error', 'Please enter a valid 10-digit mobile number (starting with 6-9).');
+      return;
+    }
+    if (!isValidPincode(newAddr.pincode)) {
+      addNotification('error', 'Please enter a valid 6-digit PIN code.');
+      return;
+    }
+    const created = addAddress({
+      ...newAddr,
+      name: newAddr.name.trim(),
+      phone: normalizeIndianPhone(newAddr.phone),
+      line1: newAddr.line1.trim(),
+      line2: (newAddr.line2 || '').trim(),
+      city: newAddr.city.trim(),
+      state: newAddr.state.trim(),
+      pincode: newAddr.pincode.trim(),
+    });
     addNotification('success', 'Address added and selected for delivery!');
     setIsAddAddressOpen(false);
     setSelectedAddressIndex(addresses.length);
