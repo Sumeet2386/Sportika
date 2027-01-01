@@ -60,16 +60,6 @@ const SLIDES = [
   },
 ];
 
-/* ─── Top Collections ─── */
-const TOP_COLLECTIONS = [
-  { name: 'New Arrivals', label: 'Fresh Picks', img: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&q=80', to: '/products?filter=new', bg: '#FF6B35' },
-  { name: 'Under ₹499', label: 'Below 499', img: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&q=80', to: '/products?filter=sale', bg: '#1B1F3B' },
-  { name: "Women's", label: "Women's Collection", img: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=400&q=80', to: '/products?category=women', bg: null },
-  { name: 'Everyday', label: 'Everyday Essentials', img: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=400&q=80', to: '/products', bg: null },
-  { name: 'Trending', label: 'Trending', img: 'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=400&q=80', to: '/products?filter=bestselling', bg: null },
-  { name: 'Yoga', label: 'Yoga Collection', img: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400&q=80', to: '/products?category=women', bg: null },
-];
-
 /* ─── Gender Categories ─── */
 const GENDER_CATS = [
   { label: 'MEN', img: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&q=80', to: '/products?category=men', bg: '#E8EEF8' },
@@ -314,51 +304,6 @@ export default function HomePage() {
           ))}
         </div>
       </div>
-
-      {/* ══════════════════════════════════════════════
-          TOP COLLECTIONS — Horizontal scroll
-      ══════════════════════════════════════════════ */}
-      <section className="section" style={{ background: 'white', paddingBottom: 56 }}>
-        <div className="container">
-          <h2 className="section-title h1" style={{ textAlign: 'center', marginBottom: 36, fontSize: 'clamp(1.5rem, 4vw, 2.5rem)' }}>
-            TOP COLLECTIONS
-          </h2>
-
-          <div className="collections-scroll">
-            {TOP_COLLECTIONS.map(cat => (
-              <Link key={cat.to + cat.name} to={cat.to} className="collection-card" style={{ textDecoration: 'none' }}>
-                <div className="collection-card-img" style={{ background: cat.bg || '#F5F6FA' }}>
-                  {cat.bg ? (
-                    /* Styled promo card */
-                    <div style={{
-                      width: '100%', height: '100%',
-                      background: cat.bg,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      padding: 20,
-                    }}>
-                      <div style={{
-                        fontFamily: "'Barlow Condensed', sans-serif",
-                        fontStyle: 'italic',
-                        fontWeight: 900,
-                        fontSize: '1.6rem',
-                        color: 'white',
-                        textAlign: 'center',
-                        textTransform: 'uppercase',
-                        lineHeight: 1.1,
-                      }}>
-                        {cat.name}
-                      </div>
-                    </div>
-                  ) : (
-                    <img src={cat.img} alt={cat.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} />
-                  )}
-                </div>
-                <div className="collection-card-label">{cat.label}</div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ══════════════════════════════════════════════
           GENDER CATEGORY CARDS — 4 column grid
