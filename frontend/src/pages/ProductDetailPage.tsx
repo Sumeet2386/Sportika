@@ -98,19 +98,6 @@ export default function ProductDetailPage() {
   return (
     <div style={{ background: '#F8FAFF', minHeight: '100vh', paddingBottom: 64 }}>
       <div className="container" style={{ paddingTop: 32 }}>
-        {/* Breadcrumb */}
-        <div className="breadcrumb">
-          <Link to="/">Home</Link>
-          <span className="breadcrumb-sep">/</span>
-          <Link to="/products">Products</Link>
-          <span className="breadcrumb-sep">/</span>
-          <Link to={`/products?category=${product.category}`} style={{ textTransform: 'capitalize' }}>
-            {product.category}'s
-          </Link>
-          <span className="breadcrumb-sep">/</span>
-          <span className="breadcrumb-current">{product.name}</span>
-        </div>
-
         {/* Product Layout */}
         <div className="responsive-product-layout" style={{ gap: 48, background: 'white', borderRadius: 24, padding: 32, boxShadow: '0 2px 12px rgba(21,101,192,0.08)', border: '1px solid #E2E8F8' }}>
           {/* Swipeable Image Gallery */}
