@@ -325,11 +325,12 @@ export default function AdminDashboard() {
 
   const filteredOrders = orders.filter((o) => {
     const matchesFilter = orderFilter === 'all' || o.status === orderFilter;
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
       !searchQuery ||
-      o.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.address.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.items.some((i) => i.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      (o.orderNumber || '').toLowerCase().includes(q) ||
+      (o.address?.name || '').toLowerCase().includes(q) ||
+      (o.items || []).some((i) => (i.name || i.product?.name || '').toLowerCase().includes(q));
     return matchesFilter && matchesSearch;
   });
 
@@ -729,26 +730,26 @@ export default function AdminDashboard() {
                         #{order.orderNumber}
                       </td>
                       <td>
-                        <div style={{ fontWeight: 700, color: '#0F172A' }}>{order.address.name}</div>
+                        <div style={{ fontWeight: 700, color: '#0F172A' }}>{order.address?.name || 'Customer'}</div>
                         <div style={{ fontSize: '0.775rem', color: '#64748B' }}>
-                          {order.address.city}, {order.address.state} · 📞 {order.address.phone}
+                          {order.address?.city || ''}{order.address?.state ? `, ${order.address.state}` : ''} {order.address?.phone ? `· 📞 ${order.address.phone}` : ''}
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{order.items.length} items</div>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{(order.items || []).length} items</div>
                         <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                          {order.items[0]?.name.slice(0, 20)}...
+                          {(order.items?.[0]?.name || order.items?.[0]?.product?.name || 'Sportika Item').slice(0, 20)}...
                         </div>
                       </td>
                       <td style={{ fontWeight: 800, color: '#0F172A' }}>
-                        ₹{order.total.toLocaleString('en-IN')}
+                        ₹{(Number(order.total) || 0).toLocaleString('en-IN')}
                       </td>
                       <td>
                         <span style={{ textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#EEF2FF', color: '#1565C0' }}>
-                          {order.payment.method}
+                          {order.payment?.method || 'cod'}
                         </span>
-                        <div style={{ fontSize: '0.7rem', color: order.payment.status === 'paid' ? '#16A34A' : '#D97706', marginTop: 2, fontWeight: 600 }}>
-                          {order.payment.status.toUpperCase()}
+                        <div style={{ fontSize: '0.7rem', color: order.payment?.status === 'paid' ? '#16A34A' : '#D97706', marginTop: 2, fontWeight: 600 }}>
+                          {(order.payment?.status || 'pending').toUpperCase()}
                         </div>
                       </td>
                       <td>

@@ -306,8 +306,10 @@ const fromDbOrder = (row: any): Order => {
     id: String(row.id),
     orderNumber: row.orderNumber || row.order_number || String(row.id),
     userId: row.userId || row.user_id || row.customer_email || '',
-    items: (row.items || []).map((it: any) => ({
+    items: (Array.isArray(row.items) ? row.items : []).map((it: any) => ({
       productId: it.productId || it.product?.id || '',
+      name: it.name || it.product?.name || 'Sportika Item',
+      image: it.image || it.product?.images?.[0] || '',
       product: it.product || {
         id: it.productId || '',
         name: it.name || 'Sportika Item',
@@ -339,8 +341,24 @@ const fromDbOrder = (row: any): Order => {
       quantity: Number(it.quantity) || 1,
       price: Number(it.price) || 0,
     })),
-    address: row.address || { id: '', name: row.customer_name || 'Customer', phone: '', line1: '', city: '', state: '', pincode: '', country: 'India', isDefault: true },
-    payment: row.payment || { method: 'cod', status: 'pending', amount: Number(row.total) || 0 },
+    address: {
+      id: '',
+      name: row.customer_name || 'Customer',
+      phone: '',
+      line1: '',
+      city: '',
+      state: '',
+      pincode: '',
+      country: 'India',
+      isDefault: true,
+      ...(row.address && typeof row.address === 'object' ? row.address : {}),
+    },
+    payment: {
+      method: 'cod',
+      status: 'pending',
+      amount: Number(row.total) || 0,
+      ...(row.payment && typeof row.payment === 'object' ? row.payment : {}),
+    },
     status: (row.status || 'pending') as OrderStatus,
     subtotal: Number(row.subtotal) || 0,
     discount: Number(row.discount) || 0,
