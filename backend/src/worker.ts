@@ -153,8 +153,8 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 async function getAuthUser(req: Request, env: Env): Promise<AuthUser | null> {
   const authHeader = req.headers.get('authorization') || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!token) return null;
-  const payload = await verifyJwt(token, env.JWT_SECRET || 'sportika_secret_2024');
+  if (!token || !env.JWT_SECRET) return null;
+  const payload = await verifyJwt(token, env.JWT_SECRET);
   if (!payload || typeof payload.id !== 'string') return null;
   const user = await env.DB.prepare('SELECT id, email, role FROM users WHERE id = ?').bind(payload.id).first<AuthUser>();
   return user || null;
@@ -490,8 +490,11 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
   const url = new URL(req.url);
   const path = url.pathname;
   const method = req.method.toUpperCase();
-  const jwtSecret = env.JWT_SECRET || 'sportika_secret_2024';
-  const refreshSecret = env.JWT_REFRESH_SECRET || 'sportika_refresh_2024';
+  const jwtSecret = env.JWT_SECRET;
+  const refreshSecret = env.JWT_REFRESH_SECRET || env.JWT_SECRET;
+  if (!jwtSecret || !refreshSecret) {
+    return errJson('Server authentication configuration error', 500);
+  }
 
   const makeTokens = async (user: { id: string; email: string; role: string }) => ({
     token: await signJwt({ id: user.id, email: user.email, role: user.role }, jwtSecret, 7 * 86400),
@@ -521,7 +524,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
   }
 
   // Health
-  if (method === 'GET' && path === '/api/health') {
+  if ((method === 'GET' || method === 'HEAD') && path === '/api/health') {
     return json({ success: true, message: 'Sportika API is running on Cloudflare Workers + D1', timestamp: new Date().toISOString() });
   }
 
