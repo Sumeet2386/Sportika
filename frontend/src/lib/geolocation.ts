@@ -95,27 +95,42 @@ async function detectViaIp(): Promise<DetectedAddress | null> {
   return null;
 }
 
+async function detectViaBackend(lat?: number, lon?: number): Promise<DetectedAddress | null> {
+  try {
+    const query = lat !== undefined && lon !== undefined ? `?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}` : '';
+    const res = await fetch(`/api/location/detect${query}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    const d = payload?.data;
+    if (payload?.success && d && (d.city || d.state || d.pincode)) {
+      return {
+        line1: d.line1 || '',
+        line2: d.line2 || '',
+        city: d.city || '',
+        state: d.state || '',
+        pincode: d.pincode || '',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Uses browser Geolocation (high-accuracy -> low-accuracy) + reverse geocoding
- * (Nominatim -> BigDataCloud), with automatic IP geolocation fallback when GPS/Wi-Fi
- * positioning is unavailable.
+ * Uses browser Geolocation + our own Cloudflare Worker (/api/location/detect),
+ * with BigDataCloud & IP fallbacks so location auto-fill works reliably on all devices.
  */
 export async function detectCurrentAddress(): Promise<DetectedAddress> {
   let position: GeolocationPosition | null = null;
 
   if (typeof navigator !== 'undefined' && navigator.geolocation) {
     try {
-      position = await getBrowserPosition(true, 7000);
-    } catch (err: any) {
-      if (err?.code === 1) {
-        throw new Error('Location access was denied. Please allow location permission in your browser.');
-      }
+      position = await getBrowserPosition(true, 6000);
+    } catch {
       try {
-        position = await getBrowserPosition(false, 7000);
-      } catch (fallbackErr: any) {
-        if (fallbackErr?.code === 1) {
-          throw new Error('Location access was denied. Please allow location permission in your browser.');
-        }
+        position = await getBrowserPosition(false, 6000);
+      } catch {
         position = null;
       }
     }
@@ -123,12 +138,18 @@ export async function detectCurrentAddress(): Promise<DetectedAddress> {
 
   if (position) {
     const { latitude, longitude } = position.coords;
+    const viaWorker = await detectViaBackend(latitude, longitude);
+    if (viaWorker) return viaWorker;
+
     const nominatim = await reverseGeocodeNominatim(latitude, longitude);
     if (nominatim) return nominatim;
 
     const bdc = await reverseGeocodeBigDataCloud(latitude, longitude);
     if (bdc) return bdc;
   }
+
+  const viaCfEdge = await detectViaBackend();
+  if (viaCfEdge) return viaCfEdge;
 
   const ipDetected = await detectViaIp();
   if (ipDetected) return ipDetected;

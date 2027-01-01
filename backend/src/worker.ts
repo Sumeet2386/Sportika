@@ -525,6 +525,43 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     return json({ success: true, message: 'Sportika API is running on Cloudflare Workers + D1', timestamp: new Date().toISOString() });
   }
 
+  // Auto-detect approximate or reverse-geocoded location via Nominatim + Cloudflare request.cf
+  if (method === 'GET' && path === '/api/location/detect') {
+    const lat = url.searchParams.get('lat');
+    const lon = url.searchParams.get('lon');
+    if (lat && lon) {
+      try {
+        const nomRes = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&addressdetails=1`,
+          { headers: { 'User-Agent': 'SportikaApp/1.0 (https://sportika.in)', Accept: 'application/json' } }
+        );
+        if (nomRes.ok) {
+          const data: any = await nomRes.json();
+          const addr = data?.address || {};
+          const line1 = [addr.house_number, addr.building, addr.road].filter(Boolean).join(', ');
+          const line2 = [addr.suburb || addr.neighbourhood || addr.quarter, addr.city_district].filter(Boolean).join(', ');
+          const city = addr.city || addr.town || addr.village || addr.state_district || '';
+          const state = addr.state || '';
+          const pincode = addr.postcode ? String(addr.postcode).replace(/\s+/g, '').slice(0, 6) : '';
+          if (city || state || pincode) {
+            return json({ success: true, data: { line1, line2, city, state, pincode } });
+          }
+        }
+      } catch {
+        // Fall through to Cloudflare request.cf
+      }
+    }
+
+    const cf = (request as any).cf || {};
+    const city = typeof cf.city === 'string' ? cf.city : '';
+    const state = typeof cf.region === 'string' ? cf.region : '';
+    const pincode = typeof cf.postalCode === 'string' ? cf.postalCode.replace(/\s+/g, '').slice(0, 6) : '';
+    if (city || state || pincode) {
+      return json({ success: true, data: { line1: '', line2: '', city, state, pincode } });
+    }
+    return errJson('Could not detect location', 404);
+  }
+
   // Support Inquiry -> Resend to ADMIN_EMAIL
   if (method === 'POST' && path === '/api/support') {
     const { name, email, phone, subject, message } = await body();
