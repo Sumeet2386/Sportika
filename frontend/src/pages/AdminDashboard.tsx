@@ -81,21 +81,32 @@ export default function AdminDashboard() {
   const [customSizeInput, setCustomSizeInput] = useState('');
   const [customColorName, setCustomColorName] = useState('');
   const [customColorHex, setCustomColorHex] = useState('#1565C0');
+  const [customColorCode, setCustomColorCode] = useState('#1565C0');
   const [uploadingColorIdx, setUploadingColorIdx] = useState<number | null>(null);
 
+  const normalizeHexColor = (val: string): string | null => {
+    const raw = val.trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{6}$/.test(raw)) return `#${raw.toUpperCase()}`;
+    if (/^[0-9a-fA-F]{3}$/.test(raw)) {
+      return `#${raw.split('').map((ch) => ch + ch).join('').toUpperCase()}`;
+    }
+    return null;
+  };
+
   const handleAddCustomColor = () => {
-    const trimmed = customColorName.trim();
-    if (!trimmed) {
-      addNotification('error', 'Please enter a custom color name');
+    const validHex = normalizeHexColor(customColorCode) || customColorHex;
+    if (!validHex) {
+      addNotification('error', 'Please enter a valid hex colour code (e.g. #1565C0)');
       return;
     }
+    const trimmed = customColorName.trim() || validHex;
     if (productForm.colors.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
       addNotification('error', `Color "${trimmed}" is already added`);
       return;
     }
     setProductForm((f) => ({
       ...f,
-      colors: [...f.colors, { name: trimmed, hex: customColorHex || '#111111', stock: 20, images: [] }],
+      colors: [...f.colors, { name: trimmed, hex: validHex, stock: 20, images: [] }],
     }));
     setCustomColorName('');
   };
@@ -1190,18 +1201,43 @@ export default function AdminDashboard() {
                     ))}
                   </div>
 
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
                     <input
                       type="color"
                       value={customColorHex}
-                      onChange={(e) => setCustomColorHex(e.target.value)}
+                      onChange={(e) => {
+                        const hex = e.target.value.toUpperCase();
+                        setCustomColorHex(hex);
+                        setCustomColorCode(hex);
+                      }}
                       style={{ width: 38, height: 38, border: '1px solid #CBD5E1', borderRadius: 8, background: 'none', cursor: 'pointer', padding: 2 }}
                       title="Pick custom color"
                     />
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="Add custom color (e.g. Olive, Teal, Maroon)"
+                      placeholder="#1565C0"
+                      maxLength={7}
+                      value={customColorCode}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomColorCode(val);
+                        const parsed = normalizeHexColor(val);
+                        if (parsed) setCustomColorHex(parsed);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomColor();
+                        }
+                      }}
+                      style={{ width: 92, fontFamily: 'monospace', fontSize: '0.82rem', padding: '8px 10px' }}
+                      title="Enter hex colour code (e.g. #FF5733)"
+                    />
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Color name (e.g. Olive, Teal)"
                       value={customColorName}
                       onChange={(e) => setCustomColorName(e.target.value)}
                       onKeyDown={(e) => {
@@ -1210,7 +1246,7 @@ export default function AdminDashboard() {
                           handleAddCustomColor();
                         }
                       }}
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 140 }}
                     />
                     <button
                       type="button"
