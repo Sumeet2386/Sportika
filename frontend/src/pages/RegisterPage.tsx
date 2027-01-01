@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '../store';
 import { isValidEmail, isValidPhone, normalizeIndianPhone } from '../utils/validation';
+import PhoneInput from '../components/PhoneInput';
 import { authAPI, checkAPIHealth } from '../api';
 import { GoogleAuthButton } from '../components/GoogleAuthModal';
 
@@ -306,15 +307,11 @@ export default function RegisterPage() {
             {/* Phone */}
             <div className="form-group">
               <label className="form-label">Phone Number <span style={{ color: '#8896B3', fontWeight: 400 }}>(optional)</span></label>
-              <div style={{ position: 'relative' }}>
-                <Phone size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#8896B3' }} />
-                <input
-                  type="tel" className="form-input" placeholder="+91 98765 43210"
-                  value={form.phone} onChange={setField('phone')}
-                  style={{ paddingLeft: 42 }} id="reg-phone"
-                  autoComplete="tel"
-                />
-              </div>
+              <PhoneInput
+                id="reg-phone"
+                value={form.phone}
+                onChange={(val) => setForm((f) => ({ ...f, phone: val }))}
+              />
             </div>
 
             {/* Password */}

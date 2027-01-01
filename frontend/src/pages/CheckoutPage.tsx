@@ -7,6 +7,7 @@ import {
 import { detectCurrentAddress } from '../lib/geolocation';
 import { useCartStore, useAuthStore, useOrderStore, useProductStore, useUIStore, useCouponStore } from '../store';
 import { isValidPhone, isValidPincode, normalizeIndianPhone } from '../utils/validation';
+import PhoneInput from '../components/PhoneInput';
 import { ApiError, ordersAPI, paymentAPI } from '../api';
 import type { PriceBreakdown } from '../api';
 import { loadRazorpayCheckout } from '../lib/razorpayCheckout';
@@ -1220,11 +1221,9 @@ export default function CheckoutPage() {
                   </div>
                   <div className="form-group">
                     <label className="form-label">Phone *</label>
-                    <input
-                      type="tel"
-                      className="form-input"
+                    <PhoneInput
                       value={newAddr.phone}
-                      onChange={(e) => setNewAddr((f) => ({ ...f, phone: e.target.value }))}
+                      onChange={(val) => setNewAddr((f) => ({ ...f, phone: val }))}
                       required
                     />
                   </div>

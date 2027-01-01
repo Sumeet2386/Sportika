@@ -3,6 +3,7 @@ import { User, MapPin, Lock, Bell, ChevronRight, Edit3, Plus, Trash2, Check, X, 
 import { detectCurrentAddress } from '../lib/geolocation';
 import { useAuthStore, useUIStore } from '../store';
 import { isValidPhone, isValidPincode, normalizeIndianPhone } from '../utils/validation';
+import PhoneInput from '../components/PhoneInput';
 import type { Address } from '../types';
 
 type Tab = 'profile' | 'addresses' | 'password' | 'notifications';
@@ -238,13 +239,10 @@ export default function ProfilePage() {
                   </div>
                   <div className="form-group">
                     <label className="form-label">Phone Number</label>
-                    <input
-                      type="tel"
-                      className="form-input"
-                      value={form.phone}
-                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                    <PhoneInput
                       id="profile-phone"
-                      placeholder="+91 98765 43210"
+                      value={form.phone}
+                      onChange={(val) => setForm((f) => ({ ...f, phone: val }))}
                     />
                   </div>
                 </div>
@@ -540,11 +538,9 @@ export default function ProfilePage() {
                   </div>
                   <div className="form-group">
                     <label className="form-label">Phone Number *</label>
-                    <input
-                      type="tel"
-                      className="form-input"
+                    <PhoneInput
                       value={addrForm.phone}
-                      onChange={(e) => setAddrForm((f) => ({ ...f, phone: e.target.value }))}
+                      onChange={(val) => setAddrForm((f) => ({ ...f, phone: val }))}
                       required
                     />
                   </div>
