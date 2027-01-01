@@ -33,7 +33,7 @@ export interface Product {
   slug: string;
   brand: string;
   description: string;
-  category: 'men' | 'women' | 'unisex';
+  category: 'men' | 'women' | 'unisex' | 'kids' | 'accessories';
   subcategory: 'tshirts' | 'shorts' | 'jackets' | 'track-pants' | 'shoes' | 'accessories';
   sport?: string;
   images: string[];

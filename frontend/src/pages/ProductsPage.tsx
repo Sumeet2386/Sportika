@@ -69,7 +69,13 @@ export default function ProductsPage() {
     let result = [...allProducts];
 
     // Category filter
-    if (category) result = result.filter((p) => p.category === category);
+    if (category) {
+      if (category === 'accessories') {
+        result = result.filter((p) => p.category === 'accessories' || p.subcategory === 'accessories');
+      } else {
+        result = result.filter((p) => p.category === category);
+      }
+    }
     if (sub) result = result.filter((p) => p.subcategory === sub);
     if (filter === 'new') result = result.filter((p) => p.newArrival);
     if (filter === 'sale' || onlySale) result = result.filter((p) => p.discount > 0);
@@ -372,6 +378,8 @@ export default function ProductsPage() {
                     { label: 'All Sportswear', value: '' },
                     { label: "Men's Collection", value: 'men' },
                     { label: "Women's Collection", value: 'women' },
+                    { label: "Kids' Collection", value: 'kids' },
+                    { label: 'Accessories', value: 'accessories' },
                   ].map((opt) => (
                     <div
                       key={opt.value}

@@ -115,7 +115,7 @@ export default function AdminDashboard() {
   // Form states
   const [productForm, setProductForm] = useState({
     name: '',
-    category: 'men' as 'men' | 'women' | 'unisex',
+    category: 'men' as Product['category'],
     subcategory: 'tshirts' as any,
     sport: 'Running & Training',
     price: 999,
@@ -1086,6 +1086,8 @@ export default function AdminDashboard() {
                     >
                       <option value="men">Men</option>
                       <option value="women">Women</option>
+                      <option value="kids">Kids</option>
+                      <option value="accessories">Accessories</option>
                       <option value="unisex">Unisex</option>
                     </select>
                   </div>
