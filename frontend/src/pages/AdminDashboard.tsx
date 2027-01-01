@@ -469,7 +469,6 @@ export default function AdminDashboard() {
                   <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.15rem' }}>Recent Orders</h3>
                   <p style={{ fontSize: '0.8rem', color: '#64748B' }}>Latest orders placed by customers across India</p>
                 </div>
-                <button className="btn btn-ghost btn-sm" onClick={() => setActiveTab('orders')}>View All Orders →</button>
               </div>
 
               <div style={{ overflowX: 'auto' }}>
