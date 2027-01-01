@@ -22,7 +22,7 @@ interface AuthUser {
   role: string;
 }
 
-const ADMIN_EMAILS = new Set(['rohanpawar4046@gmail.com', 'admin@sportika.in']);
+const ADMIN_EMAILS = new Set(['rohanpawar4046@gmail.com', 'admin@sportika.in', 'rukeshpawar62@gmail.com']);
 const FREE_SHIPPING_THRESHOLD = 999;
 const SHIPPING_FEE = 99;
 const GST_RATE = 0.05;

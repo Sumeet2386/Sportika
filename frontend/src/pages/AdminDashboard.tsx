@@ -22,7 +22,7 @@ export default function AdminDashboard() {
   const { logout, user } = useAuthStore();
   const { products, addProduct, updateProduct, deleteProduct } = useProductStore();
   const { orders, updateOrderStatus, fetchOrders } = useOrderStore();
-  const { coupons, addCoupon, deleteCoupon, toggleCoupon, fetchCoupons } = useCouponStore();
+  const { coupons, addCoupon, updateCoupon, deleteCoupon, toggleCoupon, fetchCoupons } = useCouponStore();
   const [storeSettings, setStoreSettings] = useState({
     email: 'support@sportika.in',
     phone: '+91 8975494046',
@@ -65,6 +65,7 @@ export default function AdminDashboard() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
 
   const PRESET_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
   const PRESET_COLORS = [
@@ -292,14 +293,50 @@ export default function AdminDashboard() {
   };
 
   // Handlers for Coupons
+  const handleOpenCreateCoupon = () => {
+    setEditingCoupon(null);
+    setCouponForm({
+      code: '',
+      type: 'percentage',
+      value: 15,
+      minOrder: 799,
+      maxDiscount: 300,
+      usageLimit: 500,
+      expiresAt: '2026-12-31',
+      active: true,
+    });
+    setIsAddCouponOpen(true);
+  };
+
+  const handleOpenEditCoupon = (c: Coupon) => {
+    setEditingCoupon(c);
+    setCouponForm({
+      code: c.code,
+      type: c.type,
+      value: c.value,
+      minOrder: c.minOrder,
+      maxDiscount: c.maxDiscount ?? 300,
+      usageLimit: c.usageLimit ?? 500,
+      expiresAt: c.expiresAt,
+      active: c.active,
+    });
+    setIsAddCouponOpen(true);
+  };
+
   const handleSaveCoupon = (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponForm.code.trim()) {
       addNotification('error', 'Coupon code is required');
       return;
     }
-    addCoupon(couponForm);
-    addNotification('success', `Coupon ${couponForm.code.toUpperCase()} created!`);
+    if (editingCoupon) {
+      updateCoupon(editingCoupon.id, couponForm);
+      addNotification('success', `Coupon ${couponForm.code.toUpperCase()} updated!`);
+    } else {
+      addCoupon(couponForm);
+      addNotification('success', `Coupon ${couponForm.code.toUpperCase()} created!`);
+    }
+    setEditingCoupon(null);
     setIsAddCouponOpen(false);
     setCouponForm({
       code: '',
@@ -859,7 +896,7 @@ export default function AdminDashboard() {
                 <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.15rem' }}>Discount & Promo Coupons</h3>
                 <p style={{ fontSize: '0.8rem', color: '#64748B' }}>Codes applied by shoppers during cart & checkout</p>
               </div>
-              <button className="btn btn-primary btn-sm" onClick={() => setIsAddCouponOpen(true)} id="add-coupon-btn">
+              <button className="btn btn-primary btn-sm" onClick={handleOpenCreateCoupon} id="add-coupon-btn">
                 <Plus size={15} /> Create Coupon
               </button>
             </div>
@@ -897,16 +934,25 @@ export default function AdminDashboard() {
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #F1F5F9', paddingTop: 12 }}>
                     <span style={{ fontSize: '0.75rem', color: '#64748B' }}>Used {coupon.usedCount} times</span>
-                    <button
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: '#DC2626', padding: '4px 8px' }}
-                      onClick={() => {
-                        deleteCoupon(coupon.id);
-                        addNotification('info', `Coupon ${coupon.code} deleted.`);
-                      }}
-                    >
-                      <Trash2 size={14} /> Delete
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ color: '#1565C0', padding: '4px 8px', fontSize: '0.78rem' }}
+                        onClick={() => handleOpenEditCoupon(coupon)}
+                      >
+                        <Edit3 size={13} /> Edit
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ color: '#DC2626', padding: '4px 8px', fontSize: '0.78rem' }}
+                        onClick={() => {
+                          deleteCoupon(coupon.id);
+                          addNotification('info', `Coupon ${coupon.code} deleted.`);
+                        }}
+                      >
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1658,11 +1704,13 @@ export default function AdminDashboard() {
 
       {/* ─── MODAL: CREATE COUPON ─── */}
       {isAddCouponOpen && (
-        <div className="modal-overlay" onClick={() => setIsAddCouponOpen(false)}>
+        <div className="modal-overlay" onClick={() => { setIsAddCouponOpen(false); setEditingCoupon(null); }}>
           <div className="modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem' }}>Create New Promo Code</h3>
-              <button onClick={() => setIsAddCouponOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+              <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.25rem' }}>
+                {editingCoupon ? 'Edit Promo Code' : 'Create New Promo Code'}
+              </h3>
+              <button onClick={() => { setIsAddCouponOpen(false); setEditingCoupon(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>

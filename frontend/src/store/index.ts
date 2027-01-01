@@ -557,6 +557,7 @@ interface CouponStore {
   coupons: Coupon[];
   fetchCoupons: () => Promise<void>;
   addCoupon: (coupon: Omit<Coupon, 'id' | 'usedCount'>) => Coupon;
+  updateCoupon: (id: string, coupon: Omit<Coupon, 'id' | 'usedCount'>) => void;
   deleteCoupon: (id: string) => void;
   toggleCoupon: (id: string) => void;
 }
@@ -585,6 +586,19 @@ export const useCouponStore = create<CouponStore>()(
         set((state) => ({ coupons: [newCoupon, ...state.coupons] }));
         void couponsAPI.upsert(newCoupon).catch((err) => console.warn('addCoupon sync:', err));
         return newCoupon;
+      },
+      updateCoupon: (id, data) => {
+        const existing = get().coupons.find((c) => c.id === id);
+        const updated: Coupon = {
+          ...data,
+          id,
+          code: data.code.toUpperCase().trim(),
+          usedCount: existing?.usedCount ?? 0,
+        };
+        set((state) => ({
+          coupons: state.coupons.map((c) => (c.id === id ? updated : c)),
+        }));
+        void couponsAPI.upsert(updated).catch((err) => console.warn('updateCoupon sync:', err));
       },
       deleteCoupon: (id) => {
         set((state) => ({ coupons: state.coupons.filter((c) => c.id !== id) }));
