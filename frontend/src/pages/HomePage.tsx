@@ -421,7 +421,7 @@ export default function HomePage() {
           <div className="why-grid">
             {[
               { icon: <Truck size={28} />, title: 'Free Shipping', desc: 'Complimentary delivery on all orders, no minimum required.', color: '#22C55E' },
-              { icon: <CreditCard size={28} />, title: 'Cash on Delivery', desc: 'Pay when your order arrives — no upfront worries.', color: '#3D52D5' },
+              { icon: <CreditCard size={28} />, title: 'Cash on Delivery', desc: 'Pay when your order arrives, no upfront worries.', color: '#3D52D5' },
               { icon: <RefreshCw size={28} />, title: 'Easy Returns', desc: 'Changed your mind? Return within 7 days, hassle-free.', color: '#FF6B35' },
               { icon: <Layers size={28} />, title: 'High-Tech Fabric', desc: 'Performance fabrics engineered for your everyday comfort.', color: '#8B5CF6' },
             ].map(w => (
