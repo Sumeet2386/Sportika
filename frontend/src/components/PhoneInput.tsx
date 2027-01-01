@@ -69,7 +69,7 @@ export default function PhoneInput({ value, onChange, id, required, autoComplete
   };
 
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', width: '100%' }}>
+    <div style={{ display: 'flex', gap: 6, alignItems: 'stretch', width: '100%' }}>
       <select
         aria-label="Country code"
         value={activeCountry.iso}
@@ -80,19 +80,18 @@ export default function PhoneInput({ value, onChange, id, required, autoComplete
         }}
         className="form-input"
         style={{
-          width: 112,
+          width: 82,
           flexShrink: 0,
-          paddingLeft: 10,
-          paddingRight: 6,
+          padding: '10px 4px 10px 8px',
           fontWeight: 600,
-          fontSize: '0.88rem',
+          fontSize: '0.82rem',
           cursor: 'pointer',
           background: '#FFFFFF',
         }}
       >
         {PHONE_COUNTRIES.map((c) => (
           <option key={c.iso} value={c.iso}>
-            {c.flag} {c.iso} ({c.dial})
+            {c.flag} {c.dial}
           </option>
         ))}
       </select>
@@ -101,7 +100,7 @@ export default function PhoneInput({ value, onChange, id, required, autoComplete
         type="tel"
         inputMode="numeric"
         className="form-input"
-        placeholder={`${activeCountry.dial} ${activeCountry.placeholder}`}
+        placeholder={activeCountry.placeholder}
         value={localDigits}
         maxLength={activeCountry.maxDigits}
         required={required}
@@ -110,7 +109,7 @@ export default function PhoneInput({ value, onChange, id, required, autoComplete
           const digits = e.target.value.replace(/\D/g, '').slice(0, activeCountry.maxDigits);
           emitChange(activeCountry, digits);
         }}
-        style={{ flex: 1, minWidth: 0 }}
+        style={{ flex: 1, minWidth: 120, padding: '10px 12px', fontSize: '0.9rem' }}
       />
     </div>
   );
