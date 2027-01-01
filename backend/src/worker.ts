@@ -23,6 +23,7 @@ interface AuthUser {
 }
 
 const ADMIN_EMAILS = new Set(['rohanpawar4046@gmail.com', 'admin@sportika.in', 'rukeshpawar62@gmail.com']);
+const SUPPORT_EMAIL = 'support@sportika.in';
 const FREE_SHIPPING_THRESHOLD = 999;
 const SHIPPING_FEE = 99;
 const GST_RATE = 0.05;
@@ -168,7 +169,6 @@ async function getAddresses(db: D1Database, userId: string) {
 async function sendResendOtp(env: Env, toEmail: string, otp: string, userName = 'Valued Athlete', type = 'registration') {
   if (!env.RESEND_API_KEY) return;
   const from = env.RESEND_FROM || 'Sportika Official <noreply@sportika.in>';
-  const adminEmail = env.ADMIN_EMAIL || 'rohanpawar4046@gmail.com';
   const title = type === 'reset_password' ? 'Reset Your Sportika Password' : 'Verify Your Sportika Account';
   const subject = type === 'reset_password'
     ? `🔐 ${otp} is your Sportika password reset code`
@@ -183,7 +183,7 @@ async function sendResendOtp(env: Env, toEmail: string, otp: string, userName = 
       body: JSON.stringify({
         from,
         to: [toEmail],
-        reply_to: adminEmail,
+        reply_to: SUPPORT_EMAIL,
         subject,
         html: `<div style="font-family:sans-serif;padding:24px;background:#0F172A;color:#fff;border-radius:12px;"><h2>${title}</h2><p>Hello ${escapeHtml(userName)}, ${intro}</p><h1 style="letter-spacing:8px;color:#FF6B35;">${escapeHtml(otp)}</h1><p>Valid for 10 minutes. If you did not request this, you can safely ignore this email.</p></div>`,
       }),
@@ -222,7 +222,6 @@ async function sendOrderInvoiceEmail(
 ) {
   if (!env.RESEND_API_KEY || !params.toEmail) return;
   const from = env.RESEND_FROM || 'Sportika Official <noreply@sportika.in>';
-  const adminEmail = env.ADMIN_EMAIL || 'rohanpawar4046@gmail.com';
   const rowsHtml = (params.items || [])
     .map(
       (it) =>
@@ -285,8 +284,8 @@ async function sendOrderInvoiceEmail(
     body: JSON.stringify({
       from,
       to: [params.toEmail],
-      bcc: [adminEmail],
-      reply_to: adminEmail,
+      bcc: [SUPPORT_EMAIL],
+      reply_to: SUPPORT_EMAIL,
       subject: `Sportika Invoice & Tracking #${params.orderNumber} — ₹${params.total.toLocaleString('en-IN')}`,
       html,
     }),
@@ -573,13 +572,12 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     }
     if (env.RESEND_API_KEY) {
       const from = env.RESEND_FROM || 'Sportika Official <noreply@sportika.in>';
-      const adminEmail = env.ADMIN_EMAIL || 'rohanpawar4046@gmail.com';
       await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           from,
-          to: [adminEmail],
+          to: [SUPPORT_EMAIL],
           reply_to: String(email).trim(),
           subject: `[Sportika Support] ${subject || 'Customer Inquiry'} — ${name}`,
           html: `<div style="font-family:sans-serif;padding:20px;"><h3>New Support Message</h3><p><strong>Name:</strong> ${escapeHtml(name)}<br><strong>Email:</strong> ${escapeHtml(email)}<br><strong>Phone:</strong> ${escapeHtml(phone || 'N/A')}<br><strong>Subject:</strong> ${escapeHtml(subject || 'General')}</p><p style="white-space:pre-wrap;background:#F8FAFC;padding:12px;border-radius:8px;">${escapeHtml(message)}</p></div>`,
@@ -1426,7 +1424,7 @@ const MAINTENANCE_HTML = `<!doctype html>
     <div class="pill">Under Maintenance</div>
     <h1>We'll be right back!</h1>
     <p>Sportika is currently undergoing scheduled maintenance and upgrades. Please check back shortly.</p>
-    <p style="font-size: 13px; color: #94A3B8; margin-bottom: 0;">Need urgent help? Email <a href="mailto:rohanpawar4046@gmail.com">rohanpawar4046@gmail.com</a></p>
+    <p style="font-size: 13px; color: #94A3B8; margin-bottom: 0;">Need urgent help? Email <a href="mailto:support@sportika.in">support@sportika.in</a></p>
   </div>
 </body>
 </html>`;

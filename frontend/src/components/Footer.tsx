@@ -45,7 +45,7 @@ export default function Footer() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20, fontSize: '0.8rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(255,255,255,0.5)' }}>
-                <Mail size={13} /> <span>support@sportika.in</span>
+                <Mail size={13} /> <a href="mailto:support@sportika.in" style={{ color: 'inherit', textDecoration: 'none' }}>support@sportika.in</a>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(255,255,255,0.5)' }}>
                 <Phone size={13} /> <span>+91 8975494046</span>
