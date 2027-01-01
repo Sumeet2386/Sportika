@@ -6,23 +6,29 @@ import {
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import SportikaLogo from '../components/SportikaLogo';
-import { useProductStore } from '../store';
+import { useProductStore, useCouponStore, useUIStore } from '../store';
 
-/* ─── Countdown Hook ─── */
-const SALE_END = new Date(Date.now() + 8 * 60 * 60 * 1000 + 34 * 60 * 1000 + 22 * 1000);
-
-function useCountdown(target: Date) {
-  const [t, setT] = useState({ h: 0, m: 0, s: 0 });
+/* ─── Real-Time Countdown Hook ─── */
+function useCountdown(targetMs: number) {
+  const [t, setT] = useState({ d: 0, h: 0, m: 0, s: 0 });
   useEffect(() => {
     const tick = () => {
-      const diff = target.getTime() - Date.now();
-      if (diff <= 0) return;
-      setT({ h: Math.floor(diff / 3600000) % 24, m: Math.floor(diff / 60000) % 60, s: Math.floor(diff / 1000) % 60 });
+      const diff = targetMs - Date.now();
+      if (diff <= 0) {
+        setT({ d: 0, h: 0, m: 0, s: 0 });
+        return;
+      }
+      setT({
+        d: Math.floor(diff / 86400000),
+        h: Math.floor(diff / 3600000) % 24,
+        m: Math.floor(diff / 60000) % 60,
+        s: Math.floor(diff / 1000) % 60,
+      });
     };
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [target]);
+  }, [targetMs]);
   return t;
 }
 
@@ -72,10 +78,28 @@ const GENDER_CATS = [
 
 export default function HomePage() {
   const [slide, setSlide] = useState(0);
-  const countdown = useCountdown(SALE_END);
+  const [selectedCouponIdx, setSelectedCouponIdx] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval>>();
   const [activeFilter, setActiveFilter] = useState<'featured' | 'new' | 'bestselling'>('featured');
   const allProducts = useProductStore(state => state.products);
+  const { coupons, fetchCoupons } = useCouponStore();
+  const { addNotification } = useUIStore();
+
+  useEffect(() => {
+    void fetchCoupons();
+  }, [fetchCoupons]);
+
+  const activeCoupons = coupons.filter((c) => {
+    if (!c.active) return false;
+    if (!c.expiresAt) return true;
+    const exp = new Date(`${c.expiresAt}T23:59:59`).getTime();
+    return Number.isNaN(exp) || exp > Date.now();
+  });
+  const featuredCoupon = activeCoupons[selectedCouponIdx] || activeCoupons[0] || null;
+  const targetMs = featuredCoupon?.expiresAt
+    ? new Date(`${featuredCoupon.expiresAt}T23:59:59`).getTime()
+    : Date.now();
+  const countdown = useCountdown(Number.isNaN(targetMs) ? Date.now() : targetMs);
   const featuredProducts = allProducts.filter(p => p.featured).slice(0, 4);
   const newArrivals = allProducts.filter(p => p.newArrival).slice(0, 4);
   const bestsellers = allProducts.filter(p => p.bestseller).slice(0, 4);
@@ -317,54 +341,115 @@ export default function HomePage() {
 
 
       {/* ══════════════════════════════════════════════
-          FLASH SALE
+          LIVE COUPON OFFER BANNER
       ══════════════════════════════════════════════ */}
-      <section className="flash-sale-section">
-        <div className="container">
-          <div className="flash-sale-inner">
-            <div style={{ position: 'relative', zIndex: 1 }}>
-              <div className="flash-tag">
-                <Zap size={12} fill="#FF6B35" /> FLASH SALE — LIMITED TIME
-              </div>
-              <h2 className="flash-title">
-                Up to <span className="highlight">50% OFF</span> —<br />Gear That Goes the Distance
-              </h2>
-              <p className="flash-desc">
-                Use code <strong style={{ color: '#FFD60A', letterSpacing: 2, fontFamily: 'Outfit' }}>FLASH50</strong> at checkout. Only while stocks last!
-              </p>
-              <Link to="/products?filter=sale" style={{
-                display: 'inline-flex', alignItems: 'center', gap: 10,
-                background: 'linear-gradient(135deg, #FF6B35, #FFD60A)',
-                color: '#1B1F3B', fontFamily: 'Outfit', fontWeight: 900,
-                padding: '13px 32px', borderRadius: 50, textDecoration: 'none', fontSize: '1rem',
-                boxShadow: '0 8px 24px rgba(255,107,53,0.35)', transition: 'all 0.2s',
-              }}>
-                Shop Flash Sale <ArrowRight size={18} />
-              </Link>
-            </div>
+      {featuredCoupon && (
+        <section className="flash-sale-section">
+          <div className="container">
+            <div className="flash-sale-inner">
+              <div style={{ position: 'relative', zIndex: 1 }}>
+                <div className="flash-tag">
+                  <Zap size={12} fill="#FF6B35" /> LIVE OFFER — VALID TILL {new Date(`${featuredCoupon.expiresAt}T23:59:59`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </div>
+                <h2 className="flash-title">
+                  {featuredCoupon.type === 'percentage' ? (
+                    <>Flat <span className="highlight">{featuredCoupon.value}% OFF</span></>
+                  ) : (
+                    <>Flat <span className="highlight">₹{featuredCoupon.value} OFF</span></>
+                  )}
+                  <br />With Code <span style={{ color: '#FFD60A', letterSpacing: 2 }}>{featuredCoupon.code}</span>
+                </h2>
+                <p className="flash-desc" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
+                  <span>
+                    {featuredCoupon.minOrder > 0
+                      ? `Min. Order: ₹${featuredCoupon.minOrder.toLocaleString('en-IN')}`
+                      : 'No minimum order required'}
+                  </span>
+                  {featuredCoupon.type === 'percentage' && featuredCoupon.maxDiscount ? (
+                    <span>· Max Discount: ₹{featuredCoupon.maxDiscount.toLocaleString('en-IN')}</span>
+                  ) : null}
+                  <span>· Valid until {featuredCoupon.expiresAt}</span>
+                </p>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Link to="/products" style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 10,
+                    background: 'linear-gradient(135deg, #FF6B35, #FFD60A)',
+                    color: '#1B1F3B', fontFamily: 'Outfit', fontWeight: 900,
+                    padding: '13px 32px', borderRadius: 50, textDecoration: 'none', fontSize: '1rem',
+                    boxShadow: '0 8px 24px rgba(255,107,53,0.35)', transition: 'all 0.2s',
+                  }}>
+                    Shop Now <ArrowRight size={18} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(featuredCoupon.code).catch(() => {});
+                      addNotification('success', `Coupon "${featuredCoupon.code}" copied!`);
+                    }}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 8,
+                      background: 'rgba(255,255,255,0.1)',
+                      color: '#FFD60A', fontFamily: 'Outfit', fontWeight: 800,
+                      padding: '12px 20px', borderRadius: 50, border: '1.5px dashed rgba(255,214,10,0.55)',
+                      cursor: 'pointer', fontSize: '0.9rem', letterSpacing: 1.2,
+                    }}
+                  >
+                    <Tag size={15} /> Copy: {featuredCoupon.code}
+                  </button>
+                </div>
 
-            {/* Countdown */}
-            <div style={{ textAlign: 'center', position: 'relative', zIndex: 1 }}>
-              <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.45)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 12 }}>Ends In</div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {[
-                  { v: String(countdown.h).padStart(2, '0'), l: 'HRS' },
-                  { v: String(countdown.m).padStart(2, '0'), l: 'MIN' },
-                  { v: String(countdown.s).padStart(2, '0'), l: 'SEC' },
-                ].map((unit, i) => (
-                  <React.Fragment key={unit.l}>
-                    {i > 0 && <div className="countdown-sep">:</div>}
-                    <div className="countdown-box">
-                      <div className="countdown-val">{unit.v}</div>
-                      <div className="countdown-lbl">{unit.l}</div>
-                    </div>
-                  </React.Fragment>
-                ))}
+                {activeCoupons.length > 1 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
+                    {activeCoupons.map((c, idx) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setSelectedCouponIdx(idx)}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: 50,
+                          border: idx === selectedCouponIdx ? '1.5px solid #FFD60A' : '1px solid rgba(255,255,255,0.2)',
+                          background: idx === selectedCouponIdx ? 'rgba(255,214,10,0.15)' : 'rgba(255,255,255,0.06)',
+                          color: idx === selectedCouponIdx ? '#FFD60A' : 'rgba(255,255,255,0.75)',
+                          fontFamily: 'Outfit',
+                          fontWeight: 700,
+                          fontSize: '0.75rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {c.code} · {c.type === 'percentage' ? `${c.value}% OFF` : `₹${c.value} OFF`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Real-Time Coupon Expiry Countdown */}
+              <div style={{ textAlign: 'center', position: 'relative', zIndex: 1 }}>
+                <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.45)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 12 }}>
+                  Offer Ends In
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+                  {[
+                    ...(countdown.d > 0 ? [{ v: String(countdown.d).padStart(2, '0'), l: 'DAYS' }] : []),
+                    { v: String(countdown.h).padStart(2, '0'), l: 'HRS' },
+                    { v: String(countdown.m).padStart(2, '0'), l: 'MIN' },
+                    { v: String(countdown.s).padStart(2, '0'), l: 'SEC' },
+                  ].map((unit, i) => (
+                    <React.Fragment key={unit.l}>
+                      {i > 0 && <div className="countdown-sep">:</div>}
+                      <div className="countdown-box">
+                        <div className="countdown-val">{unit.v}</div>
+                        <div className="countdown-lbl">{unit.l}</div>
+                      </div>
+                    </React.Fragment>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ══════════════════════════════════════════════
           FEATURED / BESTSELLERS — Tabbed
