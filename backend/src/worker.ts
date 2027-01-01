@@ -552,7 +552,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       }
     }
 
-    const cf = (request as any).cf || {};
+    const cf = (req as any).cf || {};
     const city = typeof cf.city === 'string' ? cf.city : '';
     const state = typeof cf.region === 'string' ? cf.region : '';
     const pincode = typeof cf.postalCode === 'string' ? cf.postalCode.replace(/\s+/g, '').slice(0, 6) : '';
