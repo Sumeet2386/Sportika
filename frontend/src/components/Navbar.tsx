@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   ShoppingCart, Heart, User, Search, Menu, X, ChevronDown,
@@ -59,6 +59,7 @@ export default function Navbar() {
   const [megaMenu, setMegaMenu] = useState<string | null>(null);
   const [searchVal, setSearchVal] = useState('');
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -79,6 +80,26 @@ export default function Navbar() {
     setMegaMenu(null);
     setShowUserMenu(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!showUserMenu) return;
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setShowUserMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowUserMenu(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showUserMenu]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +159,7 @@ export default function Navbar() {
 
             <div className="navbar-actions">
               {/* Profile */}
-              <div style={{ position: 'relative' }}>
+              <div ref={userMenuRef} style={{ position: 'relative' }}>
                 <button className="icon-btn hidden-mobile" onClick={() => setShowUserMenu(v => !v)} aria-label="Account" id="account-btn">
                   {user?.avatar
                     ? <img src={user.avatar} alt={user.name} style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }} />
