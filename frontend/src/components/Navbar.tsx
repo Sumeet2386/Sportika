@@ -52,7 +52,51 @@ const MEGA_MENUS = {
       ]},
     ]
   },
+  kids: {
+    sections: [
+      { heading: 'Tops', items: [
+        { label: 'T-Shirts & Jerseys', to: '/products?category=kids&sub=tshirts' },
+        { label: 'Training Tops', to: '/products?category=kids&sub=tshirts' },
+        { label: 'Hoodies & Jackets', to: '/products?category=kids&sub=jackets' },
+      ]},
+      { heading: 'Bottoms', items: [
+        { label: 'Shorts', to: '/products?category=kids&sub=shorts' },
+        { label: 'Track Pants', to: '/products?category=kids&sub=track-pants' },
+        { label: 'Joggers', to: '/products?category=kids&sub=track-pants' },
+      ]},
+      { heading: 'Shop Kids', items: [
+        { label: 'Running & School Sports', to: '/products?category=kids' },
+        { label: 'Active Sets', to: '/products?category=kids' },
+        { label: "View All Kids'", to: '/products?category=kids' },
+      ]},
+    ]
+  },
+  accessories: {
+    sections: [
+      { heading: 'Training Gear', items: [
+        { label: 'Gym Bags & Backpacks', to: '/products?sub=accessories' },
+        { label: 'Water Bottles & Shakers', to: '/products?sub=accessories' },
+        { label: 'Skipping Ropes & Bands', to: '/products?sub=accessories' },
+      ]},
+      { heading: 'Wearables', items: [
+        { label: 'Caps & Headbands', to: '/products?sub=accessories' },
+        { label: 'Performance Socks', to: '/products?sub=accessories' },
+        { label: 'Wristbands & Sleeves', to: '/products?sub=accessories' },
+      ]},
+      { heading: 'Shop Accessories', items: [
+        { label: 'Footwear', to: '/products?sub=shoes' },
+        { label: 'All Accessories', to: '/products?sub=accessories' },
+      ]},
+    ]
+  },
 };
+
+const NAV_MEGA_ITEMS: Array<{ key: keyof typeof MEGA_MENUS; label: string; to: string }> = [
+  { key: 'men', label: 'MEN', to: '/products?category=men' },
+  { key: 'women', label: 'WOMEN', to: '/products?category=women' },
+  { key: 'kids', label: 'KIDS', to: '/products?category=kids' },
+  { key: 'accessories', label: 'ACCESSORIES', to: '/products?sub=accessories' },
+];
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -249,62 +293,35 @@ export default function Navbar() {
             <div className="navbar-nav">
               <Link to="/" className={`nav-link${location.pathname === '/' ? ' active' : ''}`}>Home</Link>
 
-              {/* Men */}
-              <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center' }}
-                onMouseEnter={() => setMegaMenu('men')}
-                onMouseLeave={() => setMegaMenu(null)}
-              >
-                <Link to="/products?category=men" className="nav-link" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  MEN <ChevronDown size={13} style={{ opacity: 0.6 }} />
-                </Link>
-                {megaMenu === 'men' && (
-                  <div style={megaMenuStyle}>
-                    {MEGA_MENUS.men.sections.map(sec => (
-                      <div key={sec.heading}>
-                        <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.72rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#8B93B8', marginBottom: 12 }}>
-                          {sec.heading}
+              {NAV_MEGA_ITEMS.map((nav) => (
+                <div
+                  key={nav.key}
+                  style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center' }}
+                  onMouseEnter={() => setMegaMenu(nav.key)}
+                  onMouseLeave={() => setMegaMenu(null)}
+                >
+                  <Link to={nav.to} className="nav-link" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    {nav.label} <ChevronDown size={13} style={{ opacity: 0.6 }} />
+                  </Link>
+                  {megaMenu === nav.key && (
+                    <div style={megaMenuStyle}>
+                      {MEGA_MENUS[nav.key].sections.map(sec => (
+                        <div key={sec.heading}>
+                          <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.72rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#8B93B8', marginBottom: 12 }}>
+                            {sec.heading}
+                          </div>
+                          {sec.items.map(item => (
+                            <Link key={item.label} to={item.to} style={{ display: 'block', padding: '7px 0', color: '#4A5280', fontSize: '0.875rem', fontWeight: 500, transition: 'color 0.15s', borderBottom: '1px solid #F5F6FA' }}
+                              onMouseEnter={e => (e.currentTarget.style.color = '#1B1F3B')}
+                              onMouseLeave={e => (e.currentTarget.style.color = '#4A5280')}
+                            >{item.label}</Link>
+                          ))}
                         </div>
-                        {sec.items.map(item => (
-                          <Link key={item.label} to={item.to} style={{ display: 'block', padding: '7px 0', color: '#4A5280', fontSize: '0.875rem', fontWeight: 500, transition: 'color 0.15s', borderBottom: '1px solid #F5F6FA' }}
-                            onMouseEnter={e => (e.currentTarget.style.color = '#1B1F3B')}
-                            onMouseLeave={e => (e.currentTarget.style.color = '#4A5280')}
-                          >{item.label}</Link>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Women */}
-              <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center' }}
-                onMouseEnter={() => setMegaMenu('women')}
-                onMouseLeave={() => setMegaMenu(null)}
-              >
-                <Link to="/products?category=women" className="nav-link" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  WOMEN <ChevronDown size={13} style={{ opacity: 0.6 }} />
-                </Link>
-                {megaMenu === 'women' && (
-                  <div style={megaMenuStyle}>
-                    {MEGA_MENUS.women.sections.map(sec => (
-                      <div key={sec.heading}>
-                        <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.72rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#8B93B8', marginBottom: 12 }}>
-                          {sec.heading}
-                        </div>
-                        {sec.items.map(item => (
-                          <Link key={item.label} to={item.to} style={{ display: 'block', padding: '7px 0', color: '#4A5280', fontSize: '0.875rem', fontWeight: 500, transition: 'color 0.15s', borderBottom: '1px solid #F5F6FA' }}
-                            onMouseEnter={e => (e.currentTarget.style.color = '#1B1F3B')}
-                            onMouseLeave={e => (e.currentTarget.style.color = '#4A5280')}
-                          >{item.label}</Link>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <Link to="/products" className="nav-link">EXPLORE</Link>
-              <Link to="/products?filter=sale" className="nav-link sale-link">SALE 🔥</Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
 

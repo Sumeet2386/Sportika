@@ -41,9 +41,8 @@ export default function MobileMenu() {
             { label: 'Home', to: '/' },
             { label: 'MEN', to: '/products?category=men' },
             { label: 'WOMEN', to: '/products?category=women' },
-            { label: 'KIDS', to: '/products' },
-            { label: 'EXPLORE', to: '/products' },
-            { label: 'SALE 🔥', to: '/products?filter=sale', sale: true },
+            { label: 'KIDS', to: '/products?category=kids' },
+            { label: 'ACCESSORIES', to: '/products?sub=accessories' },
           ].map(item => (
             <button
               key={item.to + item.label}
