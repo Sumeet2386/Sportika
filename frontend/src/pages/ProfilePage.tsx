@@ -343,15 +343,13 @@ export default function ProfilePage() {
                           >
                             <Edit3 size={13} /> Edit
                           </button>
-                          {addresses.length > 1 && (
-                            <button
-                              className="btn btn-ghost btn-sm"
-                              style={{ color: '#DC2626', padding: '4px 8px' }}
-                              onClick={() => handleDeleteAddress(addr.id)}
-                            >
-                              <Trash2 size={13} /> Delete
-                            </button>
-                          )}
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            style={{ color: '#DC2626', padding: '4px 8px', fontSize: '0.78rem' }}
+                            onClick={() => handleDeleteAddress(addr.id)}
+                          >
+                            <Trash2 size={13} /> Delete
+                          </button>
                         </div>
                       </div>
                     ))}
