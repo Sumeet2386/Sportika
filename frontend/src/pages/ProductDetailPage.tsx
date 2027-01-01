@@ -18,13 +18,6 @@ export default function ProductDetailPage() {
 
   const [activeImage, setActiveImage] = useState(0);
   const galleryRef = useRef<HTMLDivElement>(null);
-  const scrollToImage = (idx: number) => {
-    const clamped = ((idx % product!.images.length) + product!.images.length) % product!.images.length;
-    setActiveImage(clamped);
-    if (galleryRef.current) {
-      galleryRef.current.scrollTo({ left: clamped * galleryRef.current.clientWidth, behavior: 'smooth' });
-    }
-  };
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState(product?.colors[0]?.name || '');
   const [quantity, setQuantity] = useState(1);
@@ -59,6 +52,16 @@ export default function ProductDetailPage() {
 
   const wishlisted = isWishlisted(product.id);
   const selectedColorObj = product.colors.find((c) => c.name === selectedColor);
+  const colorAngles = selectedColorObj?.images?.filter(Boolean) || (selectedColorObj?.image ? [selectedColorObj.image] : []);
+  const displayedImages = colorAngles.length > 0 ? colorAngles : product.images;
+  const scrollToImage = (idx: number) => {
+    if (displayedImages.length === 0) return;
+    const clamped = ((idx % displayedImages.length) + displayedImages.length) % displayedImages.length;
+    setActiveImage(clamped);
+    if (galleryRef.current) {
+      galleryRef.current.scrollTo({ left: clamped * galleryRef.current.clientWidth, behavior: 'smooth' });
+    }
+  };
   const selectedSizeObj = product.sizes.find((s) => s.size === selectedSize);
   const maxStock = Math.min(selectedSizeObj?.stock || product.stock, 10);
 
@@ -131,9 +134,9 @@ export default function ProductDetailPage() {
                   scrollbarWidth: 'none',
                 }}
               >
-                {product.images.map((img, i) => (
+                {displayedImages.map((img, i) => (
                   <div
-                    key={i}
+                    key={`${selectedColor}-${i}`}
                     style={{
                       flex: '0 0 100%',
                       width: '100%',
@@ -143,14 +146,14 @@ export default function ProductDetailPage() {
                   >
                     <img
                       src={img}
-                      alt={`${product.name} ${i + 1}`}
+                      alt={`${product.name}${selectedColor ? ` - ${selectedColor}` : ''} ${i + 1}`}
                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                     />
                   </div>
                 ))}
               </div>
 
-              {product.images.length > 1 && (
+              {displayedImages.length > 1 && (
                 <div style={{
                   position: 'absolute',
                   bottom: 12,
@@ -165,13 +168,13 @@ export default function ProductDetailPage() {
                   backdropFilter: 'blur(6px)',
                   pointerEvents: 'none',
                 }}>
-                  {activeImage + 1} / {product.images.length}
+                  {activeImage + 1} / {displayedImages.length}
                 </div>
               )}
             </div>
 
             {/* Image Navigation */}
-            {product.images.length > 1 && (
+            {displayedImages.length > 1 && (
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 14 }}>
                 <button
                   type="button"
@@ -182,7 +185,7 @@ export default function ProductDetailPage() {
                   <ChevronLeft size={16} />
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {product.images.map((_, i) => (
+                  {displayedImages.map((_, i) => (
                     <button
                       type="button"
                       key={i}
@@ -295,9 +298,9 @@ export default function ProductDetailPage() {
                       onClick={() => {
                         if (color.stock > 0) {
                           setSelectedColor(color.name);
-                          if (color.image) {
-                            const idx = product.images.indexOf(color.image);
-                            if (idx >= 0) scrollToImage(idx);
+                          setActiveImage(0);
+                          if (galleryRef.current) {
+                            galleryRef.current.scrollTo({ left: 0, behavior: 'auto' });
                           }
                         }
                       }}

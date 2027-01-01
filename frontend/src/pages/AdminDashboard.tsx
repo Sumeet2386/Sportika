@@ -93,9 +93,9 @@ export default function AdminDashboard() {
     stock: 50,
     sizes: ['S', 'M', 'L', 'XL'] as string[],
     colors: [
-      { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, image: '' },
-      { name: 'Black', hex: '#111111', stock: 25, image: '' },
-    ] as Array<{ name: string; hex: string; stock: number; image: string }>,
+      { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, images: [] },
+      { name: 'Black', hex: '#111111', stock: 25, images: [] },
+    ] as Array<{ name: string; hex: string; stock: number; images: string[] }>,
     image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
     description: 'High-performance athletic apparel with moisture-wicking technology.',
     featured: false,
@@ -164,12 +164,15 @@ export default function AdminDashboard() {
 
     const formattedColors = productForm.colors
       .filter((c) => c.name.trim())
-      .map((c) => ({
-        name: c.name.trim(),
-        hex: c.hex || '#111111',
-        stock: Math.max(0, Number(c.stock) || 0),
-        ...(c.image?.trim() ? { image: c.image.trim() } : {}),
-      }));
+      .map((c) => {
+        const cleanImgs = (c.images || []).map((u) => u.trim()).filter(Boolean);
+        return {
+          name: c.name.trim(),
+          hex: c.hex || '#111111',
+          stock: Math.max(0, Number(c.stock) || 0),
+          ...(cleanImgs.length > 0 ? { image: cleanImgs[0], images: cleanImgs } : {}),
+        };
+      });
 
     const colorStockSum = formattedColors.reduce((sum, c) => sum + c.stock, 0);
     const totalStock = formattedColors.length > 0 ? colorStockSum : Math.max(1, Number(productForm.stock) || 1);
@@ -239,7 +242,7 @@ export default function AdminDashboard() {
         name: c.name,
         hex: c.hex,
         stock: c.stock,
-        image: c.image || '',
+        images: c.images?.length ? c.images : (c.image ? [c.image] : []),
       })),
       image: p.images[0] || '',
       description: p.description,
@@ -545,8 +548,8 @@ export default function AdminDashboard() {
                     stock: 50,
                     sizes: ['S', 'M', 'L', 'XL'],
                     colors: [
-                      { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, image: '' },
-                      { name: 'Black', hex: '#111111', stock: 25, image: '' },
+                      { name: 'Navy Blue', hex: '#1B2A4A', stock: 25, images: [] },
+                      { name: 'Black', hex: '#111111', stock: 25, images: [] },
                     ],
                     image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
                     description: 'Engineered with quick-dry breathable performance fabric.',
@@ -1132,7 +1135,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Colors, Stock &amp; Stock Photo per Color ({productForm.colors.length})</label>
+                  <label className="form-label">Colors, Stock &amp; Multi-Angle Photos per Color ({productForm.colors.length})</label>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
                     {PRESET_COLORS.map((pc) => (
                       <button
@@ -1142,7 +1145,7 @@ export default function AdminDashboard() {
                           if (!productForm.colors.some((c) => c.name.toLowerCase() === pc.name.toLowerCase())) {
                             setProductForm((f) => ({
                               ...f,
-                              colors: [...f.colors, { name: pc.name, hex: pc.hex, stock: 20, image: '' }],
+                              colors: [...f.colors, { name: pc.name, hex: pc.hex, stock: 20, images: [] }],
                             }));
                           }
                         }}
@@ -1235,69 +1238,143 @@ export default function AdminDashboard() {
                           </button>
                         </div>
 
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <label
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              padding: '6px 10px',
-                              borderRadius: 8,
-                              border: '1px dashed #1565C0',
-                              background: '#EFF6FF',
-                              color: '#1565C0',
-                              fontWeight: 700,
-                              fontSize: '0.75rem',
-                              cursor: uploadingColorIdx === idx ? 'wait' : 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            <Upload size={13} />
-                            <span>{uploadingColorIdx === idx ? 'Uploading...' : 'Upload Color Photo'}</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <label
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                border: '1px dashed #1565C0',
+                                background: '#EFF6FF',
+                                color: '#1565C0',
+                                fontWeight: 700,
+                                fontSize: '0.75rem',
+                                cursor: uploadingColorIdx === idx ? 'wait' : 'pointer',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              <Upload size={13} />
+                              <span>{uploadingColorIdx === idx ? 'Uploading...' : `Upload Angles (${c.images.length})`}</span>
+                              <input
+                                type="file"
+                                multiple
+                                accept="image/png,image/jpeg,image/webp,image/gif"
+                                style={{ display: 'none' }}
+                                disabled={uploadingColorIdx === idx}
+                                onChange={async (e) => {
+                                  const files = Array.from(e.target.files || []);
+                                  if (files.length === 0) return;
+                                  const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+                                  if (oversized) {
+                                    addNotification('error', `${oversized.name} is larger than 5 MB.`);
+                                    e.target.value = '';
+                                    return;
+                                  }
+                                  setUploadingColorIdx(idx);
+                                  try {
+                                    const uploadedUrls: string[] = [];
+                                    for (const file of files) {
+                                      const uploadedUrl = await productsAPI.uploadImage(file);
+                                      uploadedUrls.push(uploadedUrl);
+                                    }
+                                    setProductForm((f) => ({
+                                      ...f,
+                                      colors: f.colors.map((item, i) =>
+                                        i === idx ? { ...item, images: [...item.images, ...uploadedUrls] } : item
+                                      ),
+                                    }));
+                                    addNotification('success', `${uploadedUrls.length} angle photo(s) uploaded for ${c.name || 'color'}!`);
+                                  } catch (err: any) {
+                                    addNotification('error', err?.message || 'Color photo upload failed.');
+                                  } finally {
+                                    setUploadingColorIdx(null);
+                                    e.target.value = '';
+                                  }
+                                }}
+                              />
+                            </label>
                             <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp,image/gif"
-                              style={{ display: 'none' }}
-                              disabled={uploadingColorIdx === idx}
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                if (file.size > 5 * 1024 * 1024) {
-                                  addNotification('error', 'Image must be smaller than 5 MB.');
-                                  return;
-                                }
-                                setUploadingColorIdx(idx);
-                                try {
-                                  const uploadedUrl = await productsAPI.uploadImage(file);
+                              type="text"
+                              className="form-input"
+                              placeholder="Paste angle URL & press Enter"
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  const val = e.currentTarget.value.trim();
+                                  if (!val) return;
                                   setProductForm((f) => ({
                                     ...f,
-                                    colors: f.colors.map((item, i) => (i === idx ? { ...item, image: uploadedUrl } : item)),
+                                    colors: f.colors.map((item, i) =>
+                                      i === idx ? { ...item, images: [...item.images, val] } : item
+                                    ),
                                   }));
-                                  addNotification('success', `${c.name || 'Color'} photo uploaded!`);
-                                } catch (err: any) {
-                                  addNotification('error', err?.message || 'Color photo upload failed.');
-                                } finally {
-                                  setUploadingColorIdx(null);
-                                  e.target.value = '';
+                                  e.currentTarget.value = '';
                                 }
                               }}
+                              style={{ flex: 1, minWidth: 160, padding: '6px 10px', fontSize: '0.78rem' }}
                             />
-                          </label>
-                          <input
-                            type="text"
-                            className="form-input"
-                            placeholder="Or paste photo URL for this color"
-                            value={c.image}
-                            onChange={(e) =>
-                              setProductForm((f) => ({
-                                ...f,
-                                colors: f.colors.map((item, i) => (i === idx ? { ...item, image: e.target.value } : item)),
-                              }))
-                            }
-                            style={{ flex: 1, minWidth: 160, padding: '6px 10px', fontSize: '0.78rem' }}
-                          />
-                          {c.image && (
-                            <img src={c.image} alt={c.name} style={{ width: 34, height: 34, borderRadius: 6, objectFit: 'cover', border: '1px solid #CBD5E1' }} />
+                          </div>
+
+                          {c.images.length > 0 && (
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 2 }}>
+                              {c.images.map((imgUrl, imgIdx) => (
+                                <div key={`${imgUrl}-${imgIdx}`} style={{ position: 'relative', width: 52, height: 52 }}>
+                                  <img
+                                    src={imgUrl}
+                                    alt={`${c.name} angle ${imgIdx + 1}`}
+                                    style={{ width: '100%', height: '100%', borderRadius: 8, objectFit: 'cover', border: '1px solid #CBD5E1' }}
+                                  />
+                                  <span style={{
+                                    position: 'absolute',
+                                    bottom: 2,
+                                    left: 2,
+                                    background: 'rgba(15,23,42,0.72)',
+                                    color: 'white',
+                                    fontSize: '0.6rem',
+                                    fontWeight: 700,
+                                    padding: '1px 4px',
+                                    borderRadius: 4,
+                                  }}>
+                                    #{imgIdx + 1}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setProductForm((f) => ({
+                                        ...f,
+                                        colors: f.colors.map((item, i) =>
+                                          i === idx ? { ...item, images: item.images.filter((_, j) => j !== imgIdx) } : item
+                                        ),
+                                      }))
+                                    }
+                                    style={{
+                                      position: 'absolute',
+                                      top: -5,
+                                      right: -5,
+                                      width: 18,
+                                      height: 18,
+                                      borderRadius: '50%',
+                                      background: '#DC2626',
+                                      color: 'white',
+                                      border: 'none',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      lineHeight: 1,
+                                    }}
+                                    title="Remove angle"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
                       </div>

@@ -46,9 +46,10 @@ export default function ProductCard({ product, activeColorFilter }: ProductCardP
   };
 
   const matchedFilterColor = activeColorFilter
-    ? product.colors.find((c) => c.name.toLowerCase().includes(activeColorFilter.toLowerCase()) && c.image)
+    ? product.colors.find((c) => c.name.toLowerCase().includes(activeColorFilter.toLowerCase()) && (c.images?.[0] || c.image))
     : undefined;
-  const displayImage = previewColorImage || matchedFilterColor?.image || product.images[imgIdx] || product.images[0];
+  const matchedFilterColorImg = matchedFilterColor?.images?.[0] || matchedFilterColor?.image;
+  const displayImage = previewColorImage || matchedFilterColorImg || product.images[imgIdx] || product.images[0];
 
   const stars = Math.round(product.rating);
 
@@ -153,26 +154,29 @@ export default function ProductCard({ product, activeColorFilter }: ProductCardP
         {/* Colors */}
         {product.colors.length > 0 && (
           <div className="product-card-colors">
-            {product.colors.slice(0, 4).map(c => (
+            {product.colors.slice(0, 4).map(c => {
+              const colorThumb = c.images?.[0] || c.image;
+              return (
               <div
                 key={`${c.name}-${c.hex}`}
                 className="color-dot"
                 style={{
                   background: c.hex,
                   opacity: c.stock === 0 ? 0.3 : 1,
-                  outline: previewColorImage && previewColorImage === c.image ? '2px solid #1565C0' : undefined,
+                  outline: previewColorImage && previewColorImage === colorThumb ? '2px solid #1565C0' : undefined,
                   outlineOffset: 1,
                 }}
                 title={`${c.name} (${c.stock} in stock)`}
                 onClick={(e) => {
-                  if (c.image) {
+                  if (colorThumb) {
                     e.preventDefault();
                     e.stopPropagation();
-                    setPreviewColorImage((prev) => (prev === c.image ? null : c.image!));
+                    setPreviewColorImage((prev) => (prev === colorThumb ? null : colorThumb));
                   }
                 }}
               />
-            ))}
+              );
+            })}
             {product.colors.length > 4 && (
               <span style={{ fontSize: '0.7rem', color: '#8B93B8', lineHeight: '15px' }}>+{product.colors.length - 4}</span>
             )}

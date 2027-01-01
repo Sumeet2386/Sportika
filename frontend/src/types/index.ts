@@ -64,6 +64,7 @@ export interface ProductColor {
   hex: string;
   stock: number;
   image?: string;
+  images?: string[];
 }
 
 export interface CartItem {
