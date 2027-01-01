@@ -79,7 +79,26 @@ export default function AdminDashboard() {
     { name: 'Purple', hex: '#6A1B9A' },
   ];
   const [customSizeInput, setCustomSizeInput] = useState('');
+  const [customColorName, setCustomColorName] = useState('');
+  const [customColorHex, setCustomColorHex] = useState('#1565C0');
   const [uploadingColorIdx, setUploadingColorIdx] = useState<number | null>(null);
+
+  const handleAddCustomColor = () => {
+    const trimmed = customColorName.trim();
+    if (!trimmed) {
+      addNotification('error', 'Please enter a custom color name');
+      return;
+    }
+    if (productForm.colors.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
+      addNotification('error', `Color "${trimmed}" is already added`);
+      return;
+    }
+    setProductForm((f) => ({
+      ...f,
+      colors: [...f.colors, { name: trimmed, hex: customColorHex || '#111111', stock: 20, images: [] }],
+    }));
+    setCustomColorName('');
+  };
 
   // Form states
   const [productForm, setProductForm] = useState({
@@ -1169,6 +1188,38 @@ export default function AdminDashboard() {
                         + {pc.name}
                       </button>
                     ))}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+                    <input
+                      type="color"
+                      value={customColorHex}
+                      onChange={(e) => setCustomColorHex(e.target.value)}
+                      style={{ width: 38, height: 38, border: '1px solid #CBD5E1', borderRadius: 8, background: 'none', cursor: 'pointer', padding: 2 }}
+                      title="Pick custom color"
+                    />
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Add custom color (e.g. Olive, Teal, Maroon)"
+                      value={customColorName}
+                      onChange={(e) => setCustomColorName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomColor();
+                        }
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomColor}
+                      className="btn btn-outline btn-sm"
+                      style={{ whiteSpace: 'nowrap' }}
+                    >
+                      + Add Color
+                    </button>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
