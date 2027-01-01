@@ -286,27 +286,53 @@ export default function ProductDetailPage() {
                 )}
               </div>
               <div className="color-selector">
-                {product.colors.map((color) => (
-                  <div
-                    key={`${color.name}-${color.hex}`}
-                    className={`color-option ${selectedColor === color.name ? 'active' : ''}`}
-                    style={{
-                      backgroundColor: color.hex,
-                      border: color.hex === '#F5F5F5' ? '1px solid #E2E8F8' : 'none',
-                      opacity: color.stock === 0 ? 0.3 : 1
-                    }}
-                    title={`${color.name}${color.stock === 0 ? ' (Out of Stock)' : ` (${color.stock} left)`}`}
-                    onClick={() => {
-                      if (color.stock > 0) {
-                        setSelectedColor(color.name);
-                        if (color.image) {
-                          const idx = product.images.indexOf(color.image);
-                          if (idx >= 0) scrollToImage(idx);
+                {product.colors.map((color) => {
+                  const isActive = selectedColor === color.name;
+                  return (
+                    <button
+                      type="button"
+                      key={`${color.name}-${color.hex}`}
+                      onClick={() => {
+                        if (color.stock > 0) {
+                          setSelectedColor(color.name);
+                          if (color.image) {
+                            const idx = product.images.indexOf(color.image);
+                            if (idx >= 0) scrollToImage(idx);
+                          }
                         }
-                      }
-                    }}
-                  />
-                ))}
+                      }}
+                      title={`${color.name}${color.stock === 0 ? ' (Out of Stock)' : ` (${color.stock} left)`}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '7px 14px',
+                        borderRadius: 50,
+                        border: isActive ? '2px solid #1565C0' : '1.5px solid #CBD5E1',
+                        background: isActive ? '#EFF6FF' : '#FFFFFF',
+                        color: isActive ? '#1565C0' : '#0F172A',
+                        fontFamily: 'Outfit',
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        cursor: color.stock === 0 ? 'not-allowed' : 'pointer',
+                        opacity: color.stock === 0 ? 0.4 : 1,
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 16,
+                          height: 16,
+                          borderRadius: '50%',
+                          backgroundColor: color.hex,
+                          border: '1px solid rgba(15, 23, 42, 0.2)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{color.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

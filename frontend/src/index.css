@@ -2402,6 +2402,66 @@ html, body {
   display: none;
 }
 
+/* ── Product Detail Color & Size Selectors ── */
+.color-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.color-option {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18);
+  position: relative;
+}
+.color-option:hover {
+  transform: scale(1.08);
+}
+.color-option.active {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #1565C0;
+  transform: scale(1.08);
+}
+
+.size-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.size-option {
+  min-width: 52px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+.size-option:hover:not(:disabled) {
+  border-color: #1565C0;
+  background: #EFF6FF;
+}
+.size-option.active {
+  border-color: #1565C0;
+  background: #1565C0;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(21, 101, 192, 0.25);
+}
+.size-option.unavailable {
+  opacity: 0.4;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  background: #F1F5F9;
+}
+
 @media (max-width: 768px) {
   .responsive-grid-2,
   .responsive-grid-3,
